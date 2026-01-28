@@ -21,6 +21,7 @@ namespace CRM.Api.DTOs.Auth
         public string? AccessToken { get; set; }
         public string? RefreshToken { get; set; }
         public DateTime? ExpiresAt { get; set; }
+        public string? TwoFactorToken { get; set; }
         public UserInfo? User { get; set; }
     }
 
@@ -113,6 +114,13 @@ namespace CRM.Api.DTOs.Auth
         
         [Required]
         public string Code { get; set; } = string.Empty;
+    }
+
+    public class TwoFactorEnableResponse
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public List<string> RecoveryCodes { get; set; } = new();
     }
 
     public class TwoFactorValidateRequest

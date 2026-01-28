@@ -193,6 +193,43 @@ export const authApi = {
             }
             throw error;
         }
+    },
+    // ========== 2FA Methods ==========
+
+    /**
+     * Start 2FA setup (get QR code)
+     */
+    setup2FA: async (): Promise<{ success: boolean; secret: string; qrCodeUri: string }> => {
+        const response = await api.post('/auth/2fa/setup');
+        return response.data;
+    },
+
+    /**
+     * Enable 2FA with verification code
+     */
+    enable2FA: async (secret: string, code: string): Promise<{ success: boolean; message: string; recoveryCodes: string[] }> => {
+        const response = await api.post('/auth/2fa/enable', { secret, code });
+        return response.data;
+    },
+
+    /**
+     * Validate 2FA during login
+     */
+    validate2FA: async (email: string, code: string, tempToken: string = ''): Promise<LoginResponse> => {
+        // tempToken is unused in this simplified impl but kept for API contract
+        const response = await api.post<LoginResponse>('/auth/2fa/validate', { email, code, tempToken });
+
+        if (response.data.success && response.data.accessToken) {
+            localStorage.setItem(TOKEN_KEY, response.data.accessToken);
+            if (response.data.refreshToken) {
+                localStorage.setItem(REFRESH_TOKEN_KEY, response.data.refreshToken);
+            }
+            if (response.data.user) {
+                localStorage.setItem(USER_KEY, JSON.stringify(response.data.user));
+            }
+        }
+
+        return response.data;
     }
 };
 

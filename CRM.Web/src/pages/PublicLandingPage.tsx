@@ -118,7 +118,7 @@ const PublicLandingPage: React.FC = () => {
                                             {submitting ? 'Submitting...' : block.content.submitText}
                                         </button>
                                         <p className="text-xs text-center text-slate-400 mt-4">
-                                            Scale your business with Nexus CRM
+                                            Scale your business with Relavo CRM
                                         </p>
                                     </form>
                                 )}

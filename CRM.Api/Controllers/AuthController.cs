@@ -72,7 +72,7 @@ namespace CRM.Api.Controllers
 
         [HttpPost("2fa/enable")]
         [Authorize]
-        public async Task<IActionResult> EnableTwoFactor([FromBody] TwoFactorEnableRequest request, [FromServices] ITwoFactorService tfaService, [FromServices] ApplicationDbContext dbContext)
+        public async Task<ActionResult<TwoFactorEnableResponse>> EnableTwoFactor([FromBody] TwoFactorEnableRequest request, [FromServices] ITwoFactorService tfaService, [FromServices] ApplicationDbContext dbContext)
         {
             var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!int.TryParse(userIdStr, out int userId)) return Unauthorized();
@@ -87,10 +87,20 @@ namespace CRM.Api.Controllers
             var user = await dbContext.TenantUsers.FindAsync(userId);
             if (user != null)
             {
+                var recoveryCodes = tfaService.GenerateRecoveryCodes();
+                
                 user.TwoFactorEnabled = true;
                 user.TwoFactorSecret = request.Secret;
+                user.TwoFactorRecoveryCodes = string.Join(";", recoveryCodes); // Simple storage
+                
                 await dbContext.SaveChangesAsync();
-                return Ok(new { message = "Two-factor authentication enabled successfully" });
+
+                return Ok(new TwoFactorEnableResponse
+                {
+                    Success = true,
+                    Message = "Two-factor authentication enabled successfully",
+                    RecoveryCodes = recoveryCodes
+                });
             }
 
             return NotFound();
@@ -99,15 +109,42 @@ namespace CRM.Api.Controllers
         [HttpPost("2fa/validate")]
         public async Task<ActionResult<LoginResponse>> ValidateTwoFactor([FromBody] TwoFactorValidateRequest request, [FromServices] ITwoFactorService tfaService, [FromServices] ApplicationDbContext dbContext, [FromServices] IJwtService jwtService)
         {
-            // Verify temp token (in real app, use a short-lived signed JWT for "partial auth")
-            // For this quick impl, we might assume the client sends the user ID or email signed.
-            // Simplified: Trusting the logic flow for prototype. In production, use a dedicated temp token.
+            // Verify temp token (Pre-Auth token)
+            var principal = jwtService.ValidateToken(request.TempToken);
+            if (principal == null || principal.FindFirst("2fa_pending") == null)
+            {
+                return Unauthorized(new { message = "Invalid or expired session. Please login again." });
+            }
+
+            var tokenUserId = principal.FindFirst("userId")?.Value;
+            var tokenEmail = principal.FindFirst(ClaimTypes.Email)?.Value;
+
+            if (tokenEmail != request.Email)
+            {
+                return Unauthorized(new { message = "Invalid request context" });
+            }
             
             // Find user
             var user = await dbContext.TenantUsers.FirstOrDefaultAsync(u => u.Email == request.Email);
-            if (user == null || !user.TwoFactorEnabled) return Unauthorized(new { message = "Invalid request" });
+            if (user == null || !user.TwoFactorEnabled || user.Id.ToString() != tokenUserId) 
+                return Unauthorized(new { message = "Invalid request" });
 
-            if (!tfaService.ValidateToken(user.TwoFactorSecret!, request.Code))
+            bool isValid = tfaService.ValidateToken(user.TwoFactorSecret!, request.Code);
+            bool isRecoveryCode = false;
+
+            if (!isValid && !string.IsNullOrEmpty(user.TwoFactorRecoveryCodes))
+            {
+                var recoveryCodes = user.TwoFactorRecoveryCodes.Split(';').ToList();
+                if (recoveryCodes.Contains(request.Code.ToUpper()))
+                {
+                    isValid = true;
+                    isRecoveryCode = true;
+                    recoveryCodes.Remove(request.Code.ToUpper());
+                    user.TwoFactorRecoveryCodes = string.Join(";", recoveryCodes);
+                }
+            }
+
+            if (!isValid)
             {
                 return Unauthorized(new { message = "Invalid 2FA code" });
             }
@@ -227,6 +264,19 @@ namespace CRM.Api.Controllers
                 Permissions = permissions,
                 TwoFactorEnabled = user.TwoFactorEnabled
             });
+        }
+
+        /// <summary>
+        /// Administrative: Disable 2FA for a specific user
+        /// </summary>
+        [HttpPost("admin/2fa/disable/{userId}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> AdminDisableTwoFactor(int userId)
+        {
+            var result = await _authService.DisableTwoFactorAsync(userId);
+            if (!result) return NotFound(new { message = "User not found" });
+            
+            return Ok(new { message = "Two-factor authentication disabled by administrator" });
         }
 
         /// <summary>

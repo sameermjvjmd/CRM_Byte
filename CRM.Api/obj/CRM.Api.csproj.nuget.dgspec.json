@@ -74,6 +74,10 @@
               "target": "Package",
               "version": "[7.5.0, )"
             },
+            "GoogleAuthenticator": {
+              "target": "Package",
+              "version": "[3.2.0, )"
+            },
             "Hangfire.AspNetCore": {
               "target": "Package",
               "version": "[1.8.22, )"

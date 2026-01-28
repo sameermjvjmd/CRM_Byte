@@ -62,6 +62,8 @@ import LeadAssignmentRules from './pages/marketing/LeadAssignmentRules';
 import SavedSearchesPage from './pages/SavedSearchesPage';
 import UserGuidePage from './pages/UserGuidePage';
 import GlobalSearch from './components/search/GlobalSearch';
+import ProfilePage from './pages/ProfilePage';
+import AuditLogsPage from './pages/AuditLogsPage';
 import { useGlobalSearch } from './hooks/useGlobalSearch';
 
 const AppContent = () => {
@@ -213,7 +215,14 @@ const AppContent = () => {
                                 </ProtectedRoute>
                             } />
 
+                            <Route path="/admin/audit-logs" element={
+                                <ProtectedRoute requiredRole="Admin">
+                                    <AuditLogsPage />
+                                </ProtectedRoute>
+                            } />
+
                             <Route path="/user-guide" element={<ProtectedRoute><UserGuidePage /></ProtectedRoute>} />
+                            <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
 
                             <Route path="/activity-demo" element={<ProtectedRoute><ActivityDemoPage /></ProtectedRoute>} />
                         </Routes>

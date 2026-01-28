@@ -62,7 +62,7 @@ namespace CRM.Api.Services.Email
                 Password = smtpSection["Password"] ?? "",
                 EnableSsl = bool.Parse(smtpSection["EnableSsl"] ?? "true"),
                 FromEmail = smtpSection["FromEmail"] ?? smtpSection["Username"] ?? "",
-                FromName = smtpSection["FromName"] ?? "CRM System"
+                FromName = smtpSection["FromName"] ?? "Relavo CRM"
             };
         }
 
@@ -71,7 +71,7 @@ namespace CRM.Api.Services.Email
         // =============================================
         public async Task SendEmailAsync(string to, string subject, string body, bool isHtml = true)
         {
-            await SendEmailAsync(to, subject, body, isHtml, null, null, null);
+            await SendEmailAsync(to, subject, body, isHtml, null, null, (List<string>?)null);
         }
 
         // =============================================
@@ -147,6 +147,83 @@ namespace CRM.Api.Services.Email
                 await client.SendMailAsync(mailMessage);
                 _logger.LogInformation("Email sent successfully to {To} via {Host} with {AttachmentCount} attachments", 
                     to, settings.Host, attachmentPaths?.Count ?? 0);
+
+                // Dispose attachments
+                foreach (var attachment in mailMessage.Attachments)
+                {
+                    attachment.Dispose();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send email to {To}", to);
+                throw;
+            }
+        }
+
+        public async Task SendEmailAsync(
+            string to, 
+            string subject, 
+            string body, 
+            bool isHtml,
+            string? cc,
+            string? bcc,
+            Dictionary<string, byte[]>? attachments)
+        {
+            try
+            {
+                var settings = await GetSmtpSettingsAsync();
+
+                using var client = new SmtpClient(settings.Host, settings.Port)
+                {
+                    Credentials = new NetworkCredential(settings.Username, settings.Password),
+                    EnableSsl = settings.EnableSsl
+                };
+
+                var mailMessage = new MailMessage
+                {
+                    From = new MailAddress(settings.FromEmail, settings.FromName),
+                    Subject = subject,
+                    Body = body,
+                    IsBodyHtml = isHtml
+                };
+
+                // Add recipients
+                foreach (var recipient in to.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    mailMessage.To.Add(recipient.Trim());
+                }
+
+                // Add CC
+                if (!string.IsNullOrWhiteSpace(cc))
+                {
+                    foreach (var ccRecipient in cc.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        mailMessage.CC.Add(ccRecipient.Trim());
+                    }
+                }
+
+                // Add BCC
+                if (!string.IsNullOrWhiteSpace(bcc))
+                {
+                    foreach (var bccRecipient in bcc.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        mailMessage.Bcc.Add(bccRecipient.Trim());
+                    }
+                }
+
+                // Add attachments from bytes
+                if (attachments != null && attachments.Any())
+                {
+                    foreach (var attachment in attachments)
+                    {
+                        mailMessage.Attachments.Add(new Attachment(new MemoryStream(attachment.Value), attachment.Key));
+                    }
+                }
+
+                await client.SendMailAsync(mailMessage);
+                _logger.LogInformation("Email sent successfully to {To} via {Host} with {AttachmentCount} attachments", 
+                    to, settings.Host, attachments?.Count ?? 0);
 
                 // Dispose attachments
                 foreach (var attachment in mailMessage.Attachments)

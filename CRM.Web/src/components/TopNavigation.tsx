@@ -111,7 +111,7 @@ const TopNavigation = () => {
                         <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z" />
                     </svg>
                 </div>
-                <span className="font-black text-lg tracking-tight">NEXUS</span>
+                <span className="font-black text-lg tracking-tight">RELAVO</span>
                 <span className="text-xs font-bold text-indigo-300 ml-1">CRM</span>
             </div>
 
@@ -245,7 +245,7 @@ const TopNavigation = () => {
                                 <div className="py-2">
                                     <button
                                         onClick={() => {
-                                            navigate('/users');
+                                            navigate('/profile');
                                             setShowUserMenu(false);
                                         }}
                                         className="w-full px-4 py-2 text-left text-sm font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all flex items-center gap-3"
@@ -255,7 +255,7 @@ const TopNavigation = () => {
                                     </button>
                                     <button
                                         onClick={() => {
-                                            navigate('/tools');
+                                            navigate('/profile');
                                             setShowUserMenu(false);
                                         }}
                                         className="w-full px-4 py-2 text-left text-sm font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all flex items-center gap-3"

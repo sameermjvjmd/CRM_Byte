@@ -674,46 +674,137 @@ namespace CRM.Api.Controllers
         // EXPORT ENDPOINTS
         // =============================================
 
-        [HttpGet("export/contacts/csv")]
-        public async Task<IActionResult> ExportContactsCsv()
+        private async Task<List<ContactExportDto>> GetContactsForExport()
         {
             var contacts = await _context.Contacts
                 .Include(c => c.Company)
                 .OrderBy(c => c.LastName)
                 .ToListAsync();
 
+            return contacts.Select(c => new ContactExportDto
+            {
+                FirstName = c.FirstName,
+                LastName = c.LastName,
+                Email = c.Email,
+                Phone = c.Phone,
+                JobTitle = c.JobTitle,
+                Company = c.Company?.Name,
+                Status = c.Status,
+                CreatedAt = c.CreatedAt
+            }).ToList();
+        }
+
+        [HttpGet("export/contacts/csv")]
+        public async Task<IActionResult> ExportContactsCsv()
+        {
+            var data = await GetContactsForExport();
             var csv = new StringBuilder();
             csv.AppendLine("First Name,Last Name,Email,Phone,Job Title,Company,Status,Created At");
             
-            foreach (var c in contacts)
+            foreach (var c in data)
             {
-                csv.AppendLine($"\"{c.FirstName}\",\"{c.LastName}\",\"{c.Email}\",\"{c.Phone}\",\"{c.JobTitle}\",\"{c.Company?.Name}\",\"{c.Status}\",\"{c.CreatedAt:yyyy-MM-dd}\"");
+                csv.AppendLine($"\"{c.FirstName}\",\"{c.LastName}\",\"{c.Email}\",\"{c.Phone}\",\"{c.JobTitle}\",\"{c.Company}\",\"{c.Status}\",\"{c.CreatedAt:yyyy-MM-dd}\"");
             }
 
             return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", "contacts_export.csv");
         }
 
-        [HttpGet("export/companies/csv")]
-        public async Task<IActionResult> ExportCompaniesCsv()
+        [HttpGet("export/contacts/pdf")]
+        public async Task<IActionResult> ExportContactsPdf()
+        {
+            var data = await GetContactsForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Contacts Report", 
+                Description = "List of all contacts",
+                Category = "Contacts"
+            };
+            
+            var pdfBytes = _pdfExportService.ExportReportToPdf(report, data);
+            return File(pdfBytes, "application/pdf", "contacts_export.pdf");
+        }
+
+        [HttpGet("export/contacts/excel")]
+        public async Task<IActionResult> ExportContactsExcel()
+        {
+            var data = await GetContactsForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Contacts Report", 
+                Description = "List of all contacts",
+                Category = "Contacts"
+            };
+            
+            var excelBytes = _excelExportService.ExportReportToExcel(report, data);
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "contacts_export.xlsx");
+        }
+
+        private async Task<List<CompanyExportDto>> GetCompaniesForExport()
         {
             var companies = await _context.Companies
                 .Include(c => c.Contacts)
                 .OrderBy(c => c.Name)
                 .ToListAsync();
 
+            return companies.Select(c => new CompanyExportDto
+            {
+                Name = c.Name,
+                Industry = c.Industry,
+                Website = c.Website,
+                Phone = c.Phone,
+                City = c.City,
+                State = c.State,
+                ContactCount = c.Contacts?.Count ?? 0,
+                CreatedAt = c.CreatedAt
+            }).ToList();
+        }
+
+        [HttpGet("export/companies/csv")]
+        public async Task<IActionResult> ExportCompaniesCsv()
+        {
+            var data = await GetCompaniesForExport();
             var csv = new StringBuilder();
             csv.AppendLine("Name,Industry,Website,Phone,Address,City,State,Contact Count,Created At");
             
-            foreach (var c in companies)
+            foreach (var c in data)
             {
-                csv.AppendLine($"\"{c.Name}\",\"{c.Industry}\",\"{c.Website}\",\"{c.Phone}\",\"{c.Address}\",\"{c.City}\",\"{c.State}\",{c.Contacts?.Count ?? 0},\"{c.CreatedAt:yyyy-MM-dd}\"");
+                csv.AppendLine($"\"{c.Name}\",\"{c.Industry}\",\"{c.Website}\",\"{c.Phone}\",\"\",\"{c.City}\",\"{c.State}\",{c.ContactCount},\"{c.CreatedAt:yyyy-MM-dd}\"");
             }
 
             return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", "companies_export.csv");
         }
 
-        [HttpGet("export/opportunities/csv")]
-        public async Task<IActionResult> ExportOpportunitiesCsv()
+        [HttpGet("export/companies/pdf")]
+        public async Task<IActionResult> ExportCompaniesPdf()
+        {
+            var data = await GetCompaniesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Companies Report", 
+                Description = "List of all companies",
+                Category = "Companies"
+            };
+            
+            var pdfBytes = _pdfExportService.ExportReportToPdf(report, data);
+            return File(pdfBytes, "application/pdf", "companies_export.pdf");
+        }
+
+        [HttpGet("export/companies/excel")]
+        public async Task<IActionResult> ExportCompaniesExcel()
+        {
+            var data = await GetCompaniesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Companies Report", 
+                Description = "List of all companies",
+                Category = "Companies"
+            };
+            
+            var excelBytes = _excelExportService.ExportReportToExcel(report, data);
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "companies_export.xlsx");
+        }
+
+        private async Task<List<OpportunityExportDto>> GetOpportunitiesForExport()
         {
             var opportunities = await _context.Opportunities
                 .Include(o => o.Contact)
@@ -721,34 +812,129 @@ namespace CRM.Api.Controllers
                 .OrderByDescending(o => o.Amount)
                 .ToListAsync();
 
+            return opportunities.Select(o => new OpportunityExportDto
+            {
+                Name = o.Name,
+                Amount = o.Amount,
+                Stage = o.Stage,
+                Probability = o.Probability,
+                ExpectedClose = o.ExpectedCloseDate,
+                Contact = o.Contact != null ? $"{o.Contact.FirstName} {o.Contact.LastName}" : null,
+                Company = o.Company?.Name,
+                Source = o.Source,
+                Type = o.Type,
+                CreatedAt = o.CreatedAt
+            }).ToList();
+        }
+
+        [HttpGet("export/opportunities/csv")]
+        public async Task<IActionResult> ExportOpportunitiesCsv()
+        {
+            var data = await GetOpportunitiesForExport();
             var csv = new StringBuilder();
             csv.AppendLine("Name,Amount,Stage,Probability,Expected Close,Contact,Company,Source,Type,Created At");
             
-            foreach (var o in opportunities)
+            foreach (var o in data)
             {
-                csv.AppendLine($"\"{o.Name}\",{o.Amount},\"{o.Stage}\",{o.Probability},\"{o.ExpectedCloseDate:yyyy-MM-dd}\",\"{o.Contact?.FirstName} {o.Contact?.LastName}\",\"{o.Company?.Name}\",\"{o.Source}\",\"{o.Type}\",\"{o.CreatedAt:yyyy-MM-dd}\"");
+                csv.AppendLine($"\"{o.Name}\",{o.Amount},\"{o.Stage}\",{o.Probability},\"{o.ExpectedClose:yyyy-MM-dd}\",\"{o.Contact}\",\"{o.Company}\",\"{o.Source}\",\"{o.Type}\",\"{o.CreatedAt:yyyy-MM-dd}\"");
             }
 
             return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", "opportunities_export.csv");
         }
 
-        [HttpGet("export/activities/csv")]
-        public async Task<IActionResult> ExportActivitiesCsv()
+        [HttpGet("export/opportunities/pdf")]
+        public async Task<IActionResult> ExportOpportunitiesPdf()
+        {
+            var data = await GetOpportunitiesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Opportunities Report", 
+                Description = "List of all opportunities",
+                Category = "Opportunities"
+            };
+            
+            var pdfBytes = _pdfExportService.ExportReportToPdf(report, data);
+            return File(pdfBytes, "application/pdf", "opportunities_export.pdf");
+        }
+
+        [HttpGet("export/opportunities/excel")]
+        public async Task<IActionResult> ExportOpportunitiesExcel()
+        {
+            var data = await GetOpportunitiesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Opportunities Report", 
+                Description = "List of all opportunities",
+                Category = "Opportunities"
+            };
+            
+            var excelBytes = _excelExportService.ExportReportToExcel(report, data);
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "opportunities_export.xlsx");
+        }
+
+        private async Task<List<ActivityExportDto>> GetActivitiesForExport()
         {
             var activities = await _context.Activities
                 .Include(a => a.Contact)
                 .OrderByDescending(a => a.StartTime)
                 .ToListAsync();
 
+            return activities.Select(a => new ActivityExportDto
+            {
+                Subject = a.Subject,
+                Type = a.Type,
+                Category = a.Category,
+                StartTime = a.StartTime,
+                IsCompleted = a.IsCompleted,
+                Contact = a.Contact != null ? $"{a.Contact.FirstName} {a.Contact.LastName}" : null,
+                Notes = a.Notes,
+                CreatedAt = a.CreatedAt
+            }).ToList();
+        }
+
+        [HttpGet("export/activities/csv")]
+        public async Task<IActionResult> ExportActivitiesCsv()
+        {
+            var data = await GetActivitiesForExport();
             var csv = new StringBuilder();
             csv.AppendLine("Subject,Type,Category,Start Time,Is Completed,Contact,Notes,Created At");
             
-            foreach (var a in activities)
+            foreach (var a in data)
             {
-                csv.AppendLine($"\"{a.Subject}\",\"{a.Type}\",\"{a.Category}\",\"{a.StartTime:yyyy-MM-dd}\",{a.IsCompleted},\"{a.Contact?.FirstName} {a.Contact?.LastName}\",\"{a.Notes?.Replace("\"", "\"\"")}\",\"{a.CreatedAt:yyyy-MM-dd}\"");
+                csv.AppendLine($"\"{a.Subject}\",\"{a.Type}\",\"{a.Category}\",\"{a.StartTime:yyyy-MM-dd}\",{a.IsCompleted},\"{a.Contact}\",\"{a.Notes?.Replace("\"", "\"\"")}\",\"{a.CreatedAt:yyyy-MM-dd}\"");
             }
 
             return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", "activities_export.csv");
+        }
+
+        [HttpGet("export/activities/pdf")]
+        public async Task<IActionResult> ExportActivitiesPdf()
+        {
+            var data = await GetActivitiesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Activities Report", 
+                Description = "Activity Log",
+                Category = "Activities"
+            };
+            
+            var pdfBytes = _pdfExportService.ExportReportToPdf(report, data);
+            return File(pdfBytes, "application/pdf", "activities_export.pdf");
+        }
+
+        [HttpGet("export/activities/excel")]
+        public async Task<IActionResult> ExportActivitiesExcel()
+        {
+            var data = await GetActivitiesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Activities Report", 
+                Description = "Activity Log",
+                Category = "Activities"
+            };
+            
+            var excelBytes = _excelExportService.ExportReportToExcel(report, data);
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "activities_export.xlsx");
         }
 
         // =============================================
@@ -840,234 +1026,6 @@ namespace CRM.Api.Controllers
             return NoContent();
         }
 
-        // =============================================
-        // PDF/EXCEL EXPORT ENDPOINTS
-        // =============================================
 
-        [HttpGet("export/contacts/pdf")]
-        public async Task<IActionResult> ExportContactsPdf()
-        {
-            var contacts = await _context.Contacts
-                .Include(c => c.Company)
-                .OrderBy(c => c.LastName)
-                .Select(c => new {
-                    c.FirstName,
-                    c.LastName,
-                    c.Email,
-                    c.Phone,
-                    c.JobTitle,
-                    Company = c.Company != null ? c.Company.Name : "",
-                    c.Status,
-                    CreatedAt = c.CreatedAt.ToString("yyyy-MM-dd")
-                })
-                .ToListAsync();
-
-            var report = new SavedReport 
-            { 
-                Name = "Contacts Report", 
-                Description = "List of all contacts in the system"
-            };
-
-            var pdfBytes = _pdfExportService.ExportReportToPdf(report, contacts);
-            return File(pdfBytes, "application/pdf", "contacts_report.pdf");
-        }
-
-        [HttpGet("export/contacts/excel")]
-        public async Task<IActionResult> ExportContactsExcel()
-        {
-            var contacts = await _context.Contacts
-                .Include(c => c.Company)
-                .OrderBy(c => c.LastName)
-                .Select(c => new {
-                    c.FirstName,
-                    c.LastName,
-                    c.Email,
-                    c.Phone,
-                    c.JobTitle,
-                    Company = c.Company != null ? c.Company.Name : "",
-                    c.Status,
-                    CreatedAt = c.CreatedAt.ToString("yyyy-MM-dd")
-                })
-                .ToListAsync();
-
-            var report = new SavedReport 
-            { 
-                Name = "Contacts Report", 
-                Description = "List of all contacts in the system"
-            };
-
-            var excelBytes = _excelExportService.ExportReportToExcel(report, contacts);
-            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "contacts_report.xlsx");
-        }
-
-        [HttpGet("export/companies/pdf")]
-        public async Task<IActionResult> ExportCompaniesPdf()
-        {
-            var companies = await _context.Companies
-                .Include(c => c.Contacts)
-                .OrderBy(c => c.Name)
-                .Select(c => new {
-                    c.Name,
-                    c.Industry,
-                    c.Website,
-                    c.Phone,
-                    c.City,
-                    c.State,
-                    ContactCount = c.Contacts != null ? c.Contacts.Count : 0,
-                    CreatedAt = c.CreatedAt.ToString("yyyy-MM-dd")
-                })
-                .ToListAsync();
-
-            var report = new SavedReport 
-            { 
-                Name = "Companies Report", 
-                Description = "List of all companies in the system"
-            };
-
-            var pdfBytes = _pdfExportService.ExportReportToPdf(report, companies);
-            return File(pdfBytes, "application/pdf", "companies_report.pdf");
-        }
-
-        [HttpGet("export/companies/excel")]
-        public async Task<IActionResult> ExportCompaniesExcel()
-        {
-            var companies = await _context.Companies
-                .Include(c => c.Contacts)
-                .OrderBy(c => c.Name)
-                .Select(c => new {
-                    c.Name,
-                    c.Industry,
-                    c.Website,
-                    c.Phone,
-                    c.City,
-                    c.State,
-                    ContactCount = c.Contacts != null ? c.Contacts.Count : 0,
-                    CreatedAt = c.CreatedAt.ToString("yyyy-MM-dd")
-                })
-                .ToListAsync();
-
-            var report = new SavedReport 
-            { 
-                Name = "Companies Report", 
-                Description = "List of all companies in the system"
-            };
-
-            var excelBytes = _excelExportService.ExportReportToExcel(report, companies);
-            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "companies_report.xlsx");
-        }
-
-        [HttpGet("export/opportunities/pdf")]
-        public async Task<IActionResult> ExportOpportunitiesPdf()
-        {
-            var opportunities = await _context.Opportunities
-                .Include(o => o.Contact)
-                .Include(o => o.Company)
-                .OrderByDescending(o => o.Amount)
-                .Select(o => new {
-                    o.Name,
-                    Amount = o.Amount,
-                    o.Stage,
-                    Probability = o.Probability,
-                    ExpectedClose = o.ExpectedCloseDate.ToString("yyyy-MM-dd"),
-                    Contact = o.Contact != null ? $"{o.Contact.FirstName} {o.Contact.LastName}" : "",
-                    Company = o.Company != null ? o.Company.Name : "",
-                    o.Source,
-                    o.Type
-                })
-                .ToListAsync();
-
-            var report = new SavedReport 
-            { 
-                Name = "Opportunities Report", 
-                Description = "List of all opportunities in the pipeline"
-            };
-
-            var pdfBytes = _pdfExportService.ExportReportToPdf(report, opportunities);
-            return File(pdfBytes, "application/pdf", "opportunities_report.pdf");
-        }
-
-        [HttpGet("export/opportunities/excel")]
-        public async Task<IActionResult> ExportOpportunitiesExcel()
-        {
-            var opportunities = await _context.Opportunities
-                .Include(o => o.Contact)
-                .Include(o => o.Company)
-                .OrderByDescending(o => o.Amount)
-                .Select(o => new {
-                    o.Name,
-                    Amount = o.Amount,
-                    o.Stage,
-                    Probability = o.Probability,
-                    ExpectedClose = o.ExpectedCloseDate.ToString("yyyy-MM-dd"),
-                    Contact = o.Contact != null ? $"{o.Contact.FirstName} {o.Contact.LastName}" : "",
-                    Company = o.Company != null ? o.Company.Name : "",
-                    o.Source,
-                    o.Type
-                })
-                .ToListAsync();
-
-            var report = new SavedReport 
-            { 
-                Name = "Opportunities Report", 
-                Description = "List of all opportunities in the pipeline"
-            };
-
-            var excelBytes = _excelExportService.ExportReportToExcel(report, opportunities);
-            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "opportunities_report.xlsx");
-        }
-
-        [HttpGet("export/activities/pdf")]
-        public async Task<IActionResult> ExportActivitiesPdf()
-        {
-            var activities = await _context.Activities
-                .Include(a => a.Contact)
-                .OrderByDescending(a => a.StartTime)
-                .Select(a => new {
-                    a.Subject,
-                    a.Type,
-                    a.Category,
-                    StartTime = a.StartTime.ToString("yyyy-MM-dd HH:mm"),
-                    IsCompleted = a.IsCompleted ? "Yes" : "No",
-                    Contact = a.Contact != null ? $"{a.Contact.FirstName} {a.Contact.LastName}" : "",
-                    a.Notes
-                })
-                .ToListAsync();
-
-            var report = new SavedReport 
-            { 
-                Name = "Activities Report", 
-                Description = "List of all activities"
-            };
-
-            var pdfBytes = _pdfExportService.ExportReportToPdf(report, activities);
-            return File(pdfBytes, "application/pdf", "activities_report.pdf");
-        }
-
-        [HttpGet("export/activities/excel")]
-        public async Task<IActionResult> ExportActivitiesExcel()
-        {
-            var activities = await _context.Activities
-                .Include(a => a.Contact)
-                .OrderByDescending(a => a.StartTime)
-                .Select(a => new {
-                    a.Subject,
-                    a.Type,
-                    a.Category,
-                    StartTime = a.StartTime.ToString("yyyy-MM-dd HH:mm"),
-                    IsCompleted = a.IsCompleted ? "Yes" : "No",
-                    Contact = a.Contact != null ? $"{a.Contact.FirstName} {a.Contact.LastName}" : "",
-                    a.Notes
-                })
-                .ToListAsync();
-
-            var report = new SavedReport 
-            { 
-                Name = "Activities Report", 
-                Description = "List of all activities"
-            };
-
-            var excelBytes = _excelExportService.ExportReportToExcel(report, activities);
-            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "activities_report.xlsx");
-        }
     }
 }

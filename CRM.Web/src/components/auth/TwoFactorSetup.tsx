@@ -8,10 +8,11 @@ interface TwoFactorSetupProps {
 }
 
 const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ onComplete }) => {
-    const [step, setStep] = useState<'initial' | 'qr' | 'verify' | 'success'>('initial');
+    const [step, setStep] = useState<'initial' | 'qr' | 'verify' | 'recovery' | 'success'>('initial');
     const [secret, setSecret] = useState('');
     const [qrCodeUri, setQrCodeUri] = useState('');
     const [verificationCode, setVerificationCode] = useState('');
+    const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -40,8 +41,12 @@ const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ onComplete }) => {
         setError(null);
         try {
             const result = await authApi.enable2FA(secret, verificationCode);
-            setStep('success');
-            if (onComplete) onComplete();
+            if (result.success) {
+                setRecoveryCodes(result.recoveryCodes);
+                setStep('recovery');
+            } else {
+                setError(result.message || 'Invalid code. Please try again.');
+            }
         } catch (err) {
             setError('Invalid code. Please try again.');
         } finally {
@@ -71,6 +76,51 @@ const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ onComplete }) => {
                         </button>
                         {error && <p className="text-red-600 text-sm mt-2">{error}</p>}
                     </div>
+                </div>
+            </div>
+        );
+    }
+
+    if (step === 'recovery') {
+        return (
+            <div className="bg-white border border-slate-200 rounded-xl p-6">
+                <div className="flex items-center gap-3 text-indigo-600 mb-4">
+                    <ShieldCheck className="w-6 h-6" />
+                    <h3 className="text-lg font-semibold">Recovery Codes</h3>
+                </div>
+
+                <p className="text-sm text-slate-600 mb-4">
+                    Recovery codes can be used to access your account if you lose your authentication device.
+                    <strong className="text-slate-800"> Save these in a safe place.</strong> Each code can only be used once.
+                </p>
+
+                <div className="grid grid-cols-2 gap-2 mb-6">
+                    {recoveryCodes.map((code, index) => (
+                        <div key={index} className="bg-slate-50 border border-slate-100 px-3 py-2 rounded text-sm font-mono text-slate-700 text-center select-all">
+                            {code}
+                        </div>
+                    ))}
+                </div>
+
+                <div className="flex flex-col gap-3">
+                    <button
+                        onClick={() => {
+                            const text = recoveryCodes.join('\n');
+                            navigator.clipboard.writeText(text);
+                        }}
+                        className="bg-slate-100 text-slate-700 px-4 py-2 rounded-lg font-medium hover:bg-slate-200 transition-colors"
+                    >
+                        Copy All Codes
+                    </button>
+                    <button
+                        onClick={() => {
+                            setStep('success');
+                            if (onComplete) onComplete();
+                        }}
+                        className="bg-indigo-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-indigo-700 transition-colors"
+                    >
+                        I've Saved These Codes
+                    </button>
                 </div>
             </div>
         );

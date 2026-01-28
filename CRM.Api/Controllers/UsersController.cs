@@ -36,7 +36,8 @@ namespace CRM.Api.Controllers
                     CreatedAt = u.CreatedAt,
                     LastLoginAt = u.LastLoginAt,
                     Role = u.UserRoles.FirstOrDefault() != null ? u.UserRoles.First().Role.Name : "None",
-                    RoleId = u.UserRoles.FirstOrDefault() != null ? u.UserRoles.First().RoleId : 0
+                    RoleId = u.UserRoles.FirstOrDefault() != null ? u.UserRoles.First().RoleId : 0,
+                    TwoFactorEnabled = u.TwoFactorEnabled
                 })
                 .ToListAsync();
 
@@ -67,7 +68,8 @@ namespace CRM.Api.Controllers
                 CreatedAt = user.CreatedAt,
                 LastLoginAt = user.LastLoginAt,
                 Role = user.UserRoles.FirstOrDefault()?.Role.Name ?? "None",
-                RoleId = user.UserRoles.FirstOrDefault()?.RoleId ?? 0
+                RoleId = user.UserRoles.FirstOrDefault()?.RoleId ?? 0,
+                TwoFactorEnabled = user.TwoFactorEnabled
             });
         }
 
@@ -121,7 +123,8 @@ namespace CRM.Api.Controllers
                 IsActive = user.IsActive,
                 CreatedAt = user.CreatedAt,
                 Role = role.Name,
-                RoleId = role.Id
+                RoleId = role.Id,
+                TwoFactorEnabled = user.TwoFactorEnabled
             });
         }
 

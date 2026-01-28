@@ -149,7 +149,7 @@ const Sidebar = () => {
                 <div className="flex items-center gap-3 p-3 rounded-lg bg-[#1a252f] hover:bg-[#253340] transition-all cursor-pointer group">
                     <Cloud size={18} className="text-blue-400" />
                     <div className="flex-1">
-                        <div className="text-xs font-black text-white">Nexus Cloud</div>
+                        <div className="text-xs font-black text-white">Relavo CRM</div>
                         <div className="text-[9px] font-bold text-slate-400">User: Sameer MJ</div>
                     </div>
                 </div>

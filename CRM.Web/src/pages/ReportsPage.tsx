@@ -15,9 +15,12 @@ import { formatCurrency } from '../utils/formatters';
 import ReportBuilderModal from '../components/reports/ReportBuilderModal';
 import toast from 'react-hot-toast';
 import { ContactsReportView, CompaniesReportView, OpportunitiesReportView, ActivitiesReportView } from '../components/reports/StandardReportViews';
+import ScheduledReportsList from '../components/reports/ScheduledReportsList';
+import ScheduleReportModal from '../components/reports/ScheduleReportModal';
+import { ChevronDown, CalendarClock } from 'lucide-react';
 
 const ReportsPage = () => {
-    const [activeTab, setActiveTab] = useState<'dashboard' | 'standard' | 'custom'>('dashboard');
+    const [activeTab, setActiveTab] = useState<'dashboard' | 'standard' | 'custom' | 'scheduled'>('dashboard');
     const [dashboardData, setDashboardData] = useState<DashboardSummary | null>(null);
     const [savedReports, setSavedReports] = useState<SavedReport[]>([]);
     const [loading, setLoading] = useState(true);
@@ -26,6 +29,13 @@ const ReportsPage = () => {
     const [pipelineData, setPipelineData] = useState<any[]>([]);
     const [activityTypeData, setActivityTypeData] = useState<any[]>([]);
     const [viewingReport, setViewingReport] = useState<string | null>(null);
+
+    // Scheduling
+    const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+    const [scheduleTarget, setScheduleTarget] = useState<{ type: 'Standard' | 'Custom', name?: string, id?: number } | null>(null);
+
+    // Export Dropdown State
+    const [openExportMenu, setOpenExportMenu] = useState<string | null>(null);
 
     useEffect(() => {
         fetchDashboardData();
@@ -98,34 +108,17 @@ const ReportsPage = () => {
         }
     };
 
-    const handleExport = async (reportId: string) => {
-        const toastId = toast.loading('Generating export...');
+    const handleExport = async (reportId: string, format: 'csv' | 'pdf' | 'excel' = 'csv') => {
+        setOpenExportMenu(null);
+        const toastId = toast.loading(`Generating ${format.toUpperCase()} export...`);
         try {
-            let blob: any;
-            let filename = `${reportId}_export.csv`;
-
-            switch (reportId) {
-                case 'contacts':
-                    blob = await reportsApi.exportContactsCsv();
-                    break;
-                case 'companies':
-                    blob = await reportsApi.exportCompaniesCsv();
-                    break;
-                case 'opportunities':
-                    blob = await reportsApi.exportOpportunitiesCsv();
-                    break;
-                case 'activities':
-                    blob = await reportsApi.exportActivitiesCsv();
-                    break;
-                default:
-                    throw new Error('Unknown report type');
-            }
+            const blob = await reportsApi.exportReport(reportId, format);
 
             // Create download link
             const url = window.URL.createObjectURL(new Blob([blob]));
             const link = document.createElement('a');
             link.href = url;
-            link.setAttribute('download', filename);
+            link.setAttribute('download', `${reportId}_export_${new Date().toISOString().slice(0, 10)}.${format === 'excel' ? 'xlsx' : format}`);
             document.body.appendChild(link);
             link.click();
             link.parentNode?.removeChild(link);
@@ -134,6 +127,11 @@ const ReportsPage = () => {
             console.error(error);
             toast.error('Failed to export report', { id: toastId });
         }
+    };
+
+    const handleScheduleStandard = (reportName: string) => {
+        setScheduleTarget({ type: 'Standard', name: reportName });
+        setIsScheduleModalOpen(true);
     };
 
     const StatCard = ({ title, value, subValue, icon: Icon, color }: any) => (
@@ -319,6 +317,32 @@ const ReportsPage = () => {
                                 View
                             </button>
                         </div>
+
+                        <div className="flex gap-2 mt-2">
+                            <div className="relative flex-1">
+                                <button
+                                    onClick={() => setOpenExportMenu(openExportMenu === report.id ? null : report.id)}
+                                    className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50"
+                                >
+                                    <Download size={16} />
+                                    Export <ChevronDown size={14} />
+                                </button>
+                                {openExportMenu === report.id && (
+                                    <div className="absolute top-full left-0 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-10 py-1">
+                                        <button onClick={() => handleExport(report.id, 'csv')} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">CSV</button>
+                                        <button onClick={() => handleExport(report.id, 'pdf')} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">PDF</button>
+                                        <button onClick={() => handleExport(report.id, 'excel')} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">Excel</button>
+                                    </div>
+                                )}
+                            </div>
+                            <button
+                                onClick={() => handleScheduleStandard(report.category)}
+                                className="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 text-indigo-600"
+                                title="Schedule"
+                            >
+                                <CalendarClock size={16} />
+                            </button>
+                        </div>
                     </div>
                 ))}
             </div>
@@ -429,7 +453,10 @@ const ReportsPage = () => {
                     {[
                         { id: 'dashboard', label: 'Dashboard' },
                         { id: 'standard', label: 'Standard Reports' },
-                        { id: 'custom', label: 'Custom Reports' }
+                        { id: 'dashboard', label: 'Dashboard' },
+                        { id: 'standard', label: 'Standard Reports' },
+                        { id: 'custom', label: 'Custom Reports' },
+                        { id: 'scheduled', label: 'Scheduled Reports' }
                     ].map(tab => (
                         <button
                             key={tab.id}
@@ -470,7 +497,9 @@ const ReportsPage = () => {
                             <>
                                 {activeTab === 'dashboard' && renderDashboard()}
                                 {activeTab === 'standard' && renderStandardReports()}
+                                {activeTab === 'standard' && renderStandardReports()}
                                 {activeTab === 'custom' && renderCustomReports()}
+                                {activeTab === 'scheduled' && <ScheduledReportsList />}
                             </>
                         )}
                     </>
@@ -482,6 +511,14 @@ const ReportsPage = () => {
                 onClose={() => setIsBuilderOpen(false)}
                 onSaveSuccess={fetchSavedReports}
                 initialReport={selectedReport}
+            />
+
+            <ScheduleReportModal
+                isOpen={isScheduleModalOpen}
+                onClose={() => setIsScheduleModalOpen(false)}
+                reportType={scheduleTarget?.type}
+                standardReportName={scheduleTarget?.name}
+                savedReportId={scheduleTarget?.id}
             />
         </div>
     );

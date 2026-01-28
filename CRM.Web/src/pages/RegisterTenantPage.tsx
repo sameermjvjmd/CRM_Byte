@@ -208,10 +208,10 @@ const RegisterTenantPage = () => {
                 <div className="text-center mb-8">
                     <div className="inline-flex items-center gap-3">
                         <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                            <span className="text-white font-bold text-xl">Nx</span>
+                            <span className="text-white font-bold text-xl">Re</span>
                         </div>
                         <div className="text-left">
-                            <h1 className="text-2xl font-black text-white tracking-tight">NEXUS CRM</h1>
+                            <h1 className="text-2xl font-black text-white tracking-tight">RELAVO CRM</h1>
                             <p className="text-indigo-300 text-sm">Start your journey</p>
                         </div>
                     </div>

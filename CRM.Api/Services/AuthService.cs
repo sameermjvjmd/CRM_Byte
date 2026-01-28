@@ -13,6 +13,7 @@ namespace CRM.Api.Services
         Task<bool> RevokeTokenAsync(string refreshToken);
         Task<List<string>> GetUserRolesAsync(int userId);
         Task<List<string>> GetUserPermissionsAsync(int userId);
+        Task<bool> DisableTwoFactorAsync(int userId);
     }
 
     public class AuthService : IAuthService
@@ -61,12 +62,12 @@ namespace CRM.Api.Services
             // 2FA Check
             if (user.TwoFactorEnabled)
             {
+                var preAuthToken = _jwtService.GeneratePreAuthToken(user);
                 return new LoginResponse 
                 { 
                     Success = false, 
-                    Message = "2FA Required" 
-                    // In a production system, you would return a short-lived temporary token here 
-                    // to prove the password was correct for the subsequent 2FA verification.
+                    Message = "2FA Required",
+                    TwoFactorToken = preAuthToken
                 };
             }
 
@@ -264,6 +265,19 @@ namespace CRM.Api.Services
                 .SelectMany(ur => ur.Role.RolePermissions.Select(rp => rp.Permission.Code))
                 .Distinct()
                 .ToListAsync();
+        }
+
+        public async Task<bool> DisableTwoFactorAsync(int userId)
+        {
+            var user = await _context.TenantUsers.FindAsync(userId);
+            if (user == null) return false;
+
+            user.TwoFactorEnabled = false;
+            user.TwoFactorSecret = null;
+            user.TwoFactorRecoveryCodes = null;
+            
+            await _context.SaveChangesAsync();
+            return true;
         }
     }
 }

@@ -19,6 +19,8 @@ const LoginPage = () => {
 
     const [showTwoFactor, setShowTwoFactor] = useState(false);
     const [twoFactorCode, setTwoFactorCode] = useState('');
+    const [twoFactorToken, setTwoFactorToken] = useState<string | null>(null);
+    const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
     // Get redirect path from location state
     const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
@@ -49,6 +51,7 @@ const LoginPage = () => {
             const result = await login({ email, password, rememberMe });
 
             if (!result.success && result.message === "2FA Required") {
+                setTwoFactorToken(result.twoFactorToken || null);
                 setShowTwoFactor(true);
                 setSuccess('Please enter your 2FA code.');
             } else if (result.success) {
@@ -73,7 +76,8 @@ const LoginPage = () => {
             const result = await api.post('/auth/2fa/validate', {
                 email,
                 code: twoFactorCode,
-                tempToken: 'unused'
+                tempToken: twoFactorToken || 'unused',
+                isRecoveryCode: useRecoveryCode
             });
 
             if (result.data.success) {
@@ -222,18 +226,35 @@ const LoginPage = () => {
                 ) : (
                     <form onSubmit={handleTwoFactorVerify} className="w-full space-y-4">
                         <div className="relative">
-                            <label className="block text-left text-sm font-medium text-slate-600 mb-1.5">Verification Code</label>
+                            <label className="block text-left text-sm font-medium text-slate-600 mb-1.5">
+                                {useRecoveryCode ? 'Recovery Code' : 'Verification Code'}
+                            </label>
                             <input
                                 type="text"
-                                placeholder="000 000"
+                                placeholder={useRecoveryCode ? "Enter 8-character code" : "000 000"}
                                 value={twoFactorCode}
                                 onChange={(e) => setTwoFactorCode(e.target.value)}
                                 disabled={isLoading}
-                                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none text-slate-700 transition-all placeholder:text-slate-400 disabled:bg-slate-50 disabled:cursor-not-allowed text-center text-xl tracking-widest font-mono"
+                                className={`w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none text-slate-700 transition-all placeholder:text-slate-400 disabled:bg-slate-50 disabled:cursor-not-allowed text-center text-xl tracking-widest font-mono ${useRecoveryCode ? '' : ''}`}
                                 required
                                 autoFocus
                             />
                         </div>
+
+                        <div className="text-right">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setUseRecoveryCode(!useRecoveryCode);
+                                    setTwoFactorCode('');
+                                    setError(null);
+                                }}
+                                className="text-sm text-indigo-600 hover:text-indigo-700 font-medium transition-colors"
+                            >
+                                {useRecoveryCode ? 'Use Authenticator App' : 'Use a recovery code'}
+                            </button>
+                        </div>
+
                         <button
                             type="submit"
                             disabled={isLoading}
@@ -250,7 +271,11 @@ const LoginPage = () => {
                         </button>
                         <button
                             type="button"
-                            onClick={() => setShowTwoFactor(false)}
+                            onClick={() => {
+                                setShowTwoFactor(false);
+                                setUseRecoveryCode(false);
+                                setTwoFactorCode('');
+                            }}
                             className="w-full bg-transparent text-slate-500 font-medium py-2 rounded-xl hover:text-slate-700 transition-all text-sm"
                         >
                             Cancel

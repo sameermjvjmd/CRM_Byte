@@ -9,7 +9,7 @@ export const userGuideSections = [
         content: (
             <div className="space-y-6">
                 <p className="text-slate-600">
-                    This guide is written for everyone. You don't need to be an expert to use Nexus CRM. Follow the simple steps below to manage your contacts and sales.
+                    This guide is written for everyone. You don't need to be an expert to use Relavo CRM. Follow the simple steps below to manage your contacts and sales.
                 </p>
                 <div className="grid gap-4 md:grid-cols-2">
                     <div className="bg-blue-50 border border-blue-100 rounded-xl p-6">
@@ -55,7 +55,7 @@ export const userGuideSections = [
         content: (
             <div className="space-y-8">
                 <p className="text-slate-600">
-                    The Contact Manager is the heart of Nexus CRM. It connects people, companies, and deals.
+                    The Contact Manager is the heart of Relavo CRM. It connects people, companies, and deals.
                 </p>
 
                 {/* 1. Creating a Contact */}

@@ -98,3 +98,22 @@ export interface CreateSavedReportRequest {
     sorting: string; // JSON string
     isPublic: boolean;
 }
+
+export interface ScheduledReport {
+    id: number;
+    name: string;
+    frequency: string; // Daily, Weekly, Monthly
+    recipients: string;
+    format: string; // PDF, Excel, CSV
+    reportType: string; // Standard, Custom
+    standardReportName?: string;
+    savedReportId?: number;
+    dayOfWeek?: string;
+    dayOfMonth: number;
+    runAtHour: number;
+    isActive: boolean;
+    lastRunAt?: string;
+    nextRunAt?: string;
+    createdAt: string;
+    createdByUserId: number;
+}

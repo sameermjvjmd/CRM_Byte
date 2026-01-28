@@ -22,6 +22,7 @@ export interface LoginResponse {
     accessToken?: string;
     refreshToken?: string;
     expiresAt?: string;
+    twoFactorToken?: string;
     user?: User;
 }
 
@@ -135,6 +136,7 @@ export interface UserDto {
     lastLoginAt?: string;
     role: string;
     roleId: number;
+    twoFactorEnabled: boolean;
 }
 
 export interface CreateUserRequest {

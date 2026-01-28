@@ -3,7 +3,7 @@ import type { LoginRequest, RegisterRequest, AuthState } from '../types/auth';
 import authApi from '../api/authApi';
 
 interface AuthContextType extends AuthState {
-    login: (data: LoginRequest) => Promise<{ success: boolean; message?: string }>;
+    login: (data: LoginRequest) => Promise<{ success: boolean; message?: string; twoFactorToken?: string }>;
     register: (data: RegisterRequest) => Promise<{ success: boolean; message?: string }>;
     logout: () => Promise<void>;
     refreshUser: () => Promise<void>;
@@ -101,7 +101,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                 return { success: true };
             }
 
-            return { success: false, message: response.message || 'Login failed' };
+            return {
+                success: false,
+                message: response.message || 'Login failed',
+                twoFactorToken: response.twoFactorToken
+            };
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : 'Login failed';
             return { success: false, message };
