@@ -7,7 +7,7 @@ import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-p
 import CreateModal from '../components/CreateModal';
 import CloseOpportunityModal from '../components/CloseOpportunityModal';
 import ExportMenu from '../components/common/ExportMenu';
-import { exportToPdf, exportToExcel } from '../utils/exportUtils';
+import { exportToPdf, exportToExcel, exportToCsv } from '../utils/exportUtils';
 import { toast } from 'react-hot-toast';
 
 const STAGES = ['Initial', 'Qualification', 'Proposal', 'Negotiation', 'Closed Won', 'Closed Lost'];
@@ -105,6 +105,16 @@ const OpportunitiesPage = () => {
         }
     };
 
+    const handleExportCsv = async () => {
+        try {
+            await exportToCsv('/reports/export/opportunities/csv', 'opportunities_export');
+            toast.success('Opportunities exported to CSV successfully!');
+        } catch (error) {
+            toast.error('Failed to export opportunities to CSV');
+            console.error('CSV export error:', error);
+        }
+    };
+
     if (loading) {
         return (
             <div className="p-8 h-full flex flex-col justify-center items-center text-slate-400">
@@ -125,6 +135,7 @@ const OpportunitiesPage = () => {
                     <ExportMenu
                         onExportPdf={handleExportPdf}
                         onExportExcel={handleExportExcel}
+                        onExportCsv={handleExportCsv}
                     />
                     <button
                         onClick={() => setIsModalOpen(true)}

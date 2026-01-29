@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 
+import AuditLogDetailsModal from '../components/audit/AuditLogDetailsModal';
+
 const AuditLogsPage = () => {
     const navigate = useNavigate();
     const [logs, setLogs] = useState<AuditLog[]>([]);
@@ -15,6 +17,7 @@ const AuditLogsPage = () => {
     const [error, setError] = useState<string | null>(null);
     const [page, setPage] = useState(1);
     const [searchQuery, setSearchQuery] = useState('');
+    const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
 
     useEffect(() => {
         loadLogs();
@@ -29,33 +32,6 @@ const AuditLogsPage = () => {
             setError('Failed to load audit logs');
         } finally {
             setIsLoading(false);
-        }
-    };
-
-    const formatChanges = (changes: string | null) => {
-        if (!changes) return <span className="text-slate-400 italic text-[10px]">No detailed changes</span>;
-
-        try {
-            const parsed = JSON.parse(changes);
-            if (typeof parsed === 'string') return <span className="text-xs text-slate-600">{parsed}</span>;
-
-            return (
-                <div className="text-[10px] font-mono bg-slate-50 p-2 rounded border border-slate-200 max-h-32 overflow-y-auto">
-                    {Object.entries(parsed).map(([key, value]: [string, any]) => (
-                        <div key={key} className="mb-1 last:mb-0">
-                            <span className="font-bold text-slate-700">{key}:</span>
-                            <div className="pl-2 border-l-2 border-slate-300 ml-1 mt-0.5">
-                                {value?.Old && (
-                                    <div className="text-red-500 line-through opacity-75">{String(value.Old)}</div>
-                                )}
-                                <div className="text-emerald-600 font-medium">{String(value?.New || value)}</div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            );
-        } catch (e) {
-            return <span className="text-xs text-slate-500">{changes}</span>;
         }
     };
 
@@ -150,7 +126,7 @@ const AuditLogsPage = () => {
                                     <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100">User</th>
                                     <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100">Action</th>
                                     <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100">Entity</th>
-                                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 w-1/3">Changes</th>
+                                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100">Changes</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -211,7 +187,17 @@ const AuditLogsPage = () => {
                                                 )}
                                             </td>
                                             <td className="px-6 py-4 align-top">
-                                                {formatChanges(log.changes)}
+                                                {log.changes ? (
+                                                    <button
+                                                        onClick={() => setSelectedLog(log)}
+                                                        className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:border-indigo-200 hover:text-indigo-600 hover:bg-indigo-50 transition-colors shadow-sm flex items-center gap-2"
+                                                    >
+                                                        <FileText size={12} />
+                                                        View Details
+                                                    </button>
+                                                ) : (
+                                                    <span className="text-[10px] text-slate-300 italic">No details</span>
+                                                )}
                                             </td>
                                         </tr>
                                     ))
@@ -242,6 +228,12 @@ const AuditLogsPage = () => {
                     </button>
                 </div>
             </div>
+
+            {/* Details Modal */}
+            <AuditLogDetailsModal
+                log={selectedLog}
+                onClose={() => setSelectedLog(null)}
+            />
         </div>
     );
 };

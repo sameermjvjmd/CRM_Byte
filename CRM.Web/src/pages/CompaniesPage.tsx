@@ -12,7 +12,7 @@ import type { SearchScope } from '../components/AdvancedSearch';
 import ColumnCustomizer from '../components/ColumnCustomizer';
 import type { Column } from '../components/ColumnCustomizer';
 import ExportMenu from '../components/common/ExportMenu';
-import { exportToPdf, exportToExcel } from '../utils/exportUtils';
+import { exportToPdf, exportToExcel, exportToCsv } from '../utils/exportUtils';
 import { toast } from 'react-hot-toast';
 
 const CompaniesPage = () => {
@@ -126,6 +126,16 @@ const CompaniesPage = () => {
         }
     };
 
+    const handleExportCsv = async () => {
+        try {
+            await exportToCsv('/reports/export/companies/csv', 'companies_export');
+            toast.success('Companies exported to CSV successfully!');
+        } catch (error) {
+            toast.error('Failed to export companies to CSV');
+            console.error('CSV export error:', error);
+        }
+    };
+
     // Saved Views Logic
     const handleSaveView = (name: string, filters: any[], sortBy: string, isDefault: boolean) => {
         const newView: SavedView = {
@@ -209,6 +219,7 @@ const CompaniesPage = () => {
                     <ExportMenu
                         onExportPdf={handleExportPdf}
                         onExportExcel={handleExportExcel}
+                        onExportCsv={handleExportCsv}
                     />
                     <button
                         onClick={() => setIsModalOpen(true)}

@@ -1,0 +1,8 @@
+Name,Amount,Stage,Probability,Expected Close,Contact,Company,Source,Type,Created At
+"Enterprise CRM implementation",50000.00,"Lead",75,"2026-03-31","Sameer MJ","","Referral","New Business","2026-01-01"
+"Leaderboard Test Deal",50000.00,"Closed Won",100,"2026-02-22","","","","New Business","2026-01-22"
+"Google Contract",25000.00,"Proposal",10,"2026-02-14","Sameer MJ","","","","2026-01-14"
+"Feature Test Deal",15000.00,"Lead",10,"2026-02-16","","","","New Business","2026-01-16"
+"Feature Test Deal (Copy)",15000.00,"Qualified",10,"2026-02-16","","","","New Business","2026-01-16"
+"Small Deal Updated",8000.00,"Qualified",10,"0001-01-01","Sameer MJ","","","","2026-01-19"
+"Implment MMS",2500.00,"Closed Won",100,"2026-01-14","","","","","2026-01-14"

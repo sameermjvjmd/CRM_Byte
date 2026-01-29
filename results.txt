@@ -1,0 +1,114 @@
+[STEP] Logging in...
+[SUCCESS] Login Successful (No 2FA)
+
+[STEP] --- Verifying Contact ---
+[STEP] Creating Custom Field for Contact...
+[SUCCESS] Created Custom Field 'VerifyContactField_1769699289' (ID: 18)
+[STEP] Creating Contact with Custom Value...
+Payload: {
+  "firstName": "Verify",
+  "lastName": "User",
+  "email": "verify1769699289@test.com",
+  "customValues": [
+    {
+      "customFieldId": 18,
+      "value": "Test Value Contact 123"
+    }
+  ]
+}
+[SUCCESS] Created Contact (ID: 32)
+[STEP] Verifying Custom Value retrieval...
+[SUCCESS] Custom Value 'Test Value Contact 123' verified in Contact details.
+[STEP] Updating Custom Value...
+[SUCCESS] Contact Updated.
+[STEP] Verifying Updated Custom Value...
+[SUCCESS] Updated Custom Value 'Updated Value Contact 456' verified.
+[STEP] Cleaning up Contact...
+[SUCCESS] Contact Deleted.
+[STEP] Cleaning up Custom Field...
+[SUCCESS] Custom Field Deleted.
+
+[STEP] --- Verifying Company ---
+[STEP] Creating Custom Field for Company...
+[SUCCESS] Created Custom Field 'VerifyCompanyField_1769699289' (ID: 19)
+[STEP] Creating Company with Custom Value...
+Payload: {
+  "name": "Verify Corp 1769699289",
+  "industry": "Testing",
+  "customValues": [
+    {
+      "customFieldId": 19,
+      "value": "Test Value Company 123"
+    }
+  ]
+}
+[SUCCESS] Created Company (ID: 10)
+[STEP] Verifying Custom Value retrieval...
+[SUCCESS] Custom Value 'Test Value Company 123' verified in Company details.
+[STEP] Updating Custom Value...
+[SUCCESS] Company Updated.
+[STEP] Verifying Updated Custom Value...
+[SUCCESS] Updated Custom Value 'Updated Value Company 456' verified.
+[STEP] Cleaning up Company...
+[SUCCESS] Company Deleted.
+[STEP] Cleaning up Custom Field...
+[SUCCESS] Custom Field Deleted.
+
+[STEP] --- Verifying Opportunity ---
+[STEP] Creating Custom Field for Opportunity...
+[SUCCESS] Created Custom Field 'VerifyOpportunityField_1769699289' (ID: 20)
+[STEP] Creating Opportunity with Custom Value...
+Payload: {
+  "name": "Verify Deal 1769699289",
+  "stage": "New",
+  "amount": 1000,
+  "probability": 10,
+  "customValues": [
+    {
+      "customFieldId": 20,
+      "value": "Test Value Opportunity 123"
+    }
+  ]
+}
+[SUCCESS] Created Opportunity (ID: 12)
+[STEP] Verifying Custom Value retrieval...
+[SUCCESS] Custom Value 'Test Value Opportunity 123' verified in Opportunity details.
+[STEP] Updating Custom Value...
+
+HTTP Error 400 for PUT http://localhost:5000/api/opportunities/12:
+Response Body: {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"StageHistory[0].FromStage":["The FromStage field is required."],"StageHistory[0].Opportunity":["The Opportunity field is required."]},"traceId":"00-4626fb3c5a306c4e66e481e842d7c241-c5fd4c7db06af95a-00"}
+[STEP] Cleaning up Custom Field...
+[SUCCESS] Custom Field Deleted.
+Traceback (most recent call last):
+  File "D:\Project(s)\CRM_ACT\verify_custom_fields.py", line 238, in <module>
+    verify_custom_fields(token)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "D:\Project(s)\CRM_ACT\verify_custom_fields.py", line 123, in verify_custom_fields
+    verify_entity(token, "Opportunity", OPPORTUNITIES_URL, {
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "name": f"Verify Deal {int(time.time())}",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        "probability": 10
+        ^^^^^^^^^^^^^^^^^
+    })
+    ^^
+  File "D:\Project(s)\CRM_ACT\verify_custom_fields.py", line 205, in verify_entity
+    api_request(f"{api_url}/{entity_id}", "PUT", update_data, token)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Project(s)\CRM_ACT\verify_custom_fields.py", line 63, in api_request
+    with opener.open(req) as response:
+         ~~~~~~~~~~~^^^^^
+  File "C:\Python314\Lib\urllib\request.py", line 493, in open
+    response = meth(req, response)
+  File "C:\Python314\Lib\urllib\request.py", line 602, in http_response
+    response = self.parent.error(
+        'http', request, response, code, msg, hdrs)
+  File "C:\Python314\Lib\urllib\request.py", line 531, in error
+    return self._call_chain(*args)
+           ~~~~~~~~~~~~~~~~^^^^^^^
+  File "C:\Python314\Lib\urllib\request.py", line 464, in _call_chain
+    result = func(*args)
+  File "C:\Python314\Lib\urllib\request.py", line 611, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request

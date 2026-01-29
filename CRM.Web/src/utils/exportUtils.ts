@@ -3,7 +3,7 @@ import api from '../api/api';
 export interface ExportOptions {
     endpoint: string;
     filename: string;
-    format: 'pdf' | 'excel';
+    format: 'pdf' | 'excel' | 'csv';
 }
 
 /**
@@ -43,6 +43,26 @@ export const exportToExcel = async (endpoint: string, filename: string): Promise
 };
 
 /**
+ * Export data to CSV
+ */
+export const exportToCsv = async (endpoint: string, filename: string): Promise<void> => {
+    try {
+        const response = await api.get(endpoint, {
+            responseType: 'blob',
+        });
+
+        downloadBlob(
+            response.data,
+            `${filename}.csv`,
+            'text/csv'
+        );
+    } catch (error) {
+        console.error('CSV export failed:', error);
+        throw new Error('Failed to export to CSV');
+    }
+};
+
+/**
  * Download a blob as a file
  */
 const downloadBlob = (blob: Blob, filename: string, mimeType: string): void => {
@@ -64,7 +84,9 @@ export const exportData = async (options: ExportOptions): Promise<void> => {
 
     if (format === 'pdf') {
         return exportToPdf(endpoint, filename);
-    } else {
+    } else if (format === 'excel') {
         return exportToExcel(endpoint, filename);
+    } else {
+        return exportToCsv(endpoint, filename);
     }
 };
