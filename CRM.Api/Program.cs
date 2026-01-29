@@ -489,6 +489,9 @@ using (var scope = app.Services.CreateScope())
 
         DbInitializer.Initialize(context);
         
+        // DISABLE 2FA FOR ADMIN (For Verify Script)
+        context.Database.ExecuteSqlRaw("UPDATE TenantUsers SET TwoFactorEnabled = 0 WHERE Email = 'admin@demo.com'");
+        
         // UNCOMMENT THIS LINE TO TRUNCATE CUSTOM FIELDS TABLES (USE WITH CAUTION!)
         // DbInitializer.TruncateCustomFieldsTables(context);
     }

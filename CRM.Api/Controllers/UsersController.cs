@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using CRM.Api.Data;
 using CRM.Api.Models.Auth;
 using CRM.Api.DTOs.Users;
+using CRM.Api.Services;
 
 namespace CRM.Api.Controllers
 {
@@ -14,9 +15,12 @@ namespace CRM.Api.Controllers
     {
         private readonly ApplicationDbContext _context;
 
-        public UsersController(ApplicationDbContext context)
+        private readonly IAuditService _auditService;
+
+        public UsersController(ApplicationDbContext context, IAuditService auditService)
         {
             _context = context;
+            _auditService = auditService;
         }
 
         // GET: api/users
@@ -113,7 +117,9 @@ namespace CRM.Api.Controllers
             });
             await _context.SaveChangesAsync();
 
-            // Return DTO
+            // Log action
+            await _auditService.LogActionAsync(int.Parse(User.FindFirst("userId")?.Value ?? "0"), "Create", "User", user.Id.ToString(), new { Email = user.Email, Role = role.Name });
+
             return CreatedAtAction(nameof(GetUser), new { id = user.Id }, new UserDto
             {
                 Id = user.Id,
@@ -174,6 +180,9 @@ namespace CRM.Api.Controllers
             }
 
             await _context.SaveChangesAsync();
+            
+            // Log action
+            await _auditService.LogActionAsync(int.Parse(User.FindFirst("userId")?.Value ?? "0"), "Update", "User", user.Id.ToString(), new { FullName = request.FullName, JobTitle = request.JobTitle });
 
             return Ok(new { message = "User updated successfully" });
         }
@@ -196,6 +205,9 @@ namespace CRM.Api.Controllers
             user.IsActive = !user.IsActive;
             await _context.SaveChangesAsync();
 
+            // Log action
+            await _auditService.LogActionAsync(int.Parse(User.FindFirst("userId")?.Value ?? "0"), user.IsActive ? "Activate" : "Deactivate", "User", id.ToString(), null);
+
             return Ok(new { message = $"User {(user.IsActive ? "activated" : "deactivated")}" });
         }
 
@@ -212,6 +224,9 @@ namespace CRM.Api.Controllers
 
             _context.TenantUsers.Remove(user);
             await _context.SaveChangesAsync();
+
+            // Log action
+            await _auditService.LogActionAsync(int.Parse(User.FindFirst("userId")?.Value ?? "0"), "Delete", "User", id.ToString(), new { Email = user.Email });
 
             return NoContent();
         }

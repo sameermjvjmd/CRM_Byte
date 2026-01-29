@@ -18,12 +18,14 @@ namespace CRM.Api.Controllers
         private readonly IAuthService _authService;
         private readonly ApplicationDbContext _context;
         private readonly IConfiguration _configuration;
+        private readonly IAuditService _auditService;
 
-        public AuthController(IAuthService authService, ApplicationDbContext context, IConfiguration configuration)
+        public AuthController(IAuthService authService, ApplicationDbContext context, IConfiguration configuration, IAuditService auditServiceLog)
         {
             _authService = authService;
             _context = context;
             _configuration = configuration;
+            _auditService = auditServiceLog;
         }
 
         /// <summary>
@@ -47,6 +49,12 @@ namespace CRM.Api.Controllers
                     return Ok(response); 
                 }
                 return Unauthorized(response);
+            }
+
+            // Log login
+            if (response.Success)
+            {
+                 await _auditService.LogActionAsync(response.User.Id, "Login", "User", response.User.Id.ToString(), new { IP = HttpContext.Connection.RemoteIpAddress?.ToString() });
             }
 
             return Ok(response);
@@ -229,6 +237,13 @@ namespace CRM.Api.Controllers
             if (!revoked)
             {
                 return BadRequest(new { message = "Invalid token" });
+            }
+
+            // Log logout if possible
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (int.TryParse(userIdStr, out int userId))
+            {
+                 await _auditService.LogActionAsync(userId, "Logout", "User", userIdStr, null);
             }
 
             return Ok(new { message = "Logged out successfully" });

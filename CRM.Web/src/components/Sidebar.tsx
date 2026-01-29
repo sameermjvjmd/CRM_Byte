@@ -52,6 +52,7 @@ const Sidebar = () => {
         { path: '/admin/custom-fields', icon: Layout, label: 'Custom Fields' },
         { path: '/admin/quote-templates', icon: FileText, label: 'Quote Templates' },
         { path: '/accounting', icon: Calculator, label: 'Accounting' },
+        { path: '/admin/audit-logs', icon: History, label: 'Audit Logs' },
     ];
 
     const helpItems = [

@@ -38,7 +38,7 @@ const getApiBaseUrl = (): string => {
 
     // Local development
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
-        return 'http://localhost:5000/api';
+        return 'http://localhost:5002/api';
     }
 
     // Production
