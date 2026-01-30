@@ -1,6 +1,9 @@
 import { useState, useEffect, type ReactNode } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend } from 'recharts';
-import { TrendingUp, DollarSign, Target, Award, Loader2 } from 'lucide-react';
+import {
+    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+    PieChart, Pie, Cell, LineChart, Line, Legend
+} from 'recharts';
+import { TrendingUp, DollarSign, Target, Award, Loader2, Activity, Clock } from 'lucide-react';
 import api from '../api/api';
 
 interface PipelineStats {
@@ -33,6 +36,21 @@ interface Forecast {
     weightedValue: number;
 }
 
+interface VelocityMetrics {
+    averageSalesCycleDays: number;
+    fastestDealDays: number;
+    slowestDealDays: number;
+    dealsClosedLast30Days: number;
+    averageDaysPerStage: { stage: string; averageDays: number }[];
+}
+
+interface StageConversion {
+    fromStage: string;
+    toStage: string;
+    count: number;
+    averageDaysInStage: number;
+}
+
 const STAGE_COLORS: Record<string, string> = {
     'Lead': '#94a3b8',
     'Qualified': '#3b82f6',
@@ -46,6 +64,8 @@ const PipelineAnalyticsPage = () => {
     const [stats, setStats] = useState<PipelineStats | null>(null);
     const [stageData, setStageData] = useState<StageBreakdown[]>([]);
     const [forecast, setForecast] = useState<Forecast[]>([]);
+    const [velocity, setVelocity] = useState<VelocityMetrics | null>(null);
+    const [conversions, setConversions] = useState<StageConversion[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -54,14 +74,18 @@ const PipelineAnalyticsPage = () => {
 
     const fetchAnalytics = async () => {
         try {
-            const [statsRes, stageRes, forecastRes] = await Promise.all([
+            const [statsRes, stageRes, forecastRes, velocityRes, conversionRes] = await Promise.all([
                 api.get('/pipelineanalytics/stats'),
                 api.get('/pipelineanalytics/by-stage'),
-                api.get('/pipelineanalytics/forecast')
+                api.get('/pipelineanalytics/forecast'),
+                api.get('/pipelineanalytics/velocity'),
+                api.get('/pipelineanalytics/conversions')
             ]);
             setStats(statsRes.data);
             setStageData(stageRes.data);
             setForecast(forecastRes.data);
+            setVelocity(velocityRes.data);
+            setConversions(conversionRes.data);
         } catch (error) {
             console.error('Error fetching analytics:', error);
         } finally {
@@ -74,8 +98,11 @@ const PipelineAnalyticsPage = () => {
 
     if (loading) {
         return (
-            <div className="flex-1 flex items-center justify-center">
-                <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
+            <div className="flex-1 flex items-center justify-center min-h-[500px]">
+                <div className="flex flex-col items-center gap-2">
+                    <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
+                    <p className="text-sm font-medium text-slate-500">Loading analytics...</p>
+                </div>
             </div>
         );
     }
@@ -120,14 +147,47 @@ const PipelineAnalyticsPage = () => {
                     />
                     <StatCard
                         icon={<TrendingUp className="text-orange-500" />}
-                        title="Avg Deal Size"
-                        value={formatCurrency(stats?.averageDealSize || 0)}
-                        subtitle={`${stats?.totalDeals || 0} total deals`}
+                        title="Avg Sales Cycle"
+                        value={`${velocity?.averageSalesCycleDays || 0} days`}
+                        subtitle={`${velocity?.dealsClosedLast30Days || 0} deals in last 30d`}
                         color="orange"
                     />
                 </div>
 
-                {/* Charts Row */}
+                {/* Velocity Metrics Row */}
+                {velocity && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center gap-4">
+                            <div className="p-3 rounded-lg bg-green-50 text-green-600">
+                                <TrendingUp size={20} />
+                            </div>
+                            <div>
+                                <p className="text-xs font-bold text-slate-400 uppercase">Fastest Deal</p>
+                                <p className="text-lg font-black text-slate-800">{velocity.fastestDealDays} days</p>
+                            </div>
+                        </div>
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center gap-4">
+                            <div className="p-3 rounded-lg bg-red-50 text-red-600">
+                                <Clock size={20} />
+                            </div>
+                            <div>
+                                <p className="text-xs font-bold text-slate-400 uppercase">Slowest Deal</p>
+                                <p className="text-lg font-black text-slate-800">{velocity.slowestDealDays} days</p>
+                            </div>
+                        </div>
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center gap-4">
+                            <div className="p-3 rounded-lg bg-blue-50 text-blue-600">
+                                <Activity size={20} />
+                            </div>
+                            <div>
+                                <p className="text-xs font-bold text-slate-400 uppercase">Velocity</p>
+                                <p className="text-lg font-black text-slate-800">{velocity.dealsClosedLast30Days} / mo</p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Charts Row 1: Pipeline & Distribution */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
                     {/* Pipeline by Stage - Bar Chart */}
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
@@ -172,6 +232,53 @@ const PipelineAnalyticsPage = () => {
                                 </Pie>
                                 <Tooltip />
                             </PieChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
+
+                {/* Charts Row 2: Conversion & Velocity */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                    {/* Stage Conversion */}
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+                        <h3 className="font-bold text-slate-800 mb-4">Stage Transfers</h3>
+                        <ResponsiveContainer width="100%" height={300}>
+                            <BarChart data={conversions.slice(0, 8)} layout="vertical" margin={{ left: 40, right: 20 }}>
+                                <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
+                                <XAxis type="number" />
+                                <YAxis
+                                    type="category"
+                                    dataKey="toStage"
+                                    tick={{ fontSize: 10 }}
+                                    width={100}
+                                    tickFormatter={(val, index) => `${conversions[index]?.fromStage} -> ${val}`}
+                                />
+                                <Tooltip
+                                    cursor={{ fill: 'transparent' }}
+                                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }}
+                                    labelFormatter={(label, payload) => {
+                                        if (payload && payload.length > 0) {
+                                            const data = payload[0].payload;
+                                            return `${data.fromStage} → ${data.toStage}`;
+                                        }
+                                        return label;
+                                    }}
+                                />
+                                <Bar dataKey="count" fill="#8b5cf6" radius={[0, 4, 4, 0]} name="Moves" barSize={20} />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+
+                    {/* Days in Stage */}
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+                        <h3 className="font-bold text-slate-800 mb-4">Avg Days in Stage</h3>
+                        <ResponsiveContainer width="100%" height={300}>
+                            <BarChart data={velocity?.averageDaysPerStage || []}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                                <XAxis dataKey="stage" tick={{ fontSize: 11 }} />
+                                <YAxis />
+                                <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
+                                <Bar dataKey="averageDays" fill="#f59e0b" radius={[4, 4, 0, 0]} name="Days" />
+                            </BarChart>
                         </ResponsiveContainer>
                     </div>
                 </div>

@@ -12,6 +12,7 @@ import DocumentsTab from '../components/DocumentsTab';
 import CreateModal from '../components/CreateModal';
 import CloseOpportunityModal from '../components/CloseOpportunityModal';
 import CreateQuoteModal from '../components/CreateQuoteModal';
+import StageHistoryTimeline from '../components/pipeline/StageHistoryTimeline';
 
 const OpportunityDetailPage = () => {
     const { id } = useParams();
@@ -614,36 +615,10 @@ const OpportunityDetailPage = () => {
                             {activeTab === 'History' && (
                                 <div className="p-6">
                                     <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] mb-6">Stage History</h4>
-                                    <div className="space-y-6 relative before:absolute before:left-[19px] before:top-2 before:bottom-0 before:w-0.5 before:bg-slate-100">
-                                        {opportunity.stageHistory && opportunity.stageHistory.length > 0 ? (
-                                            [...opportunity.stageHistory].sort((a, b) => new Date(b.changedAt || '').getTime() - new Date(a.changedAt || '').getTime()).map((hist, idx) => (
-                                                <div key={idx} className="relative flex gap-4 items-start">
-                                                    <div className="w-10 h-10 rounded-full bg-slate-50 border-4 border-white shadow-sm flex items-center justify-center z-10 shrink-0">
-                                                        <TrendingUp size={16} className="text-indigo-500" />
-                                                    </div>
-                                                    <div className="flex-1 pt-2">
-                                                        <div className="flex justify-between items-start">
-                                                            <div>
-                                                                <div className="text-xs font-bold text-slate-900">
-                                                                    Stage changed from <span className="text-slate-500">{hist.fromStage || 'Created'}</span> to <span className="text-indigo-600">{hist.toStage}</span>
-                                                                </div>
-                                                                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
-                                                                    {new Date(hist.changedAt || '').toLocaleString()}
-                                                                </div>
-                                                            </div>
-                                                            {hist.daysInPreviousStage !== undefined && hist.daysInPreviousStage > 0 && (
-                                                                <span className="text-[10px] font-bold bg-slate-100 text-slate-500 px-2 py-1 rounded">
-                                                                    {hist.daysInPreviousStage} Days
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            ))
-                                        ) : (
-                                            <div className="py-8 text-center text-slate-400 text-xs uppercase tracking-widest">No history recorded</div>
-                                        )}
-                                    </div>
+                                    <StageHistoryTimeline
+                                        history={opportunity.stageHistory ? [...opportunity.stageHistory].sort((a, b) => new Date(a.changedAt || '').getTime() - new Date(b.changedAt || '').getTime()) : []}
+                                        opportunityCreatedAt={opportunity.createdAt}
+                                    />
                                 </div>
                             )}
                         </div>
