@@ -209,6 +209,48 @@ namespace CRM.Api.Data
                             END
                         END
                     END
+
+                    -- Helpdesk Module
+                    IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Tickets]') AND type in (N'U'))
+                    BEGIN
+                        CREATE TABLE [dbo].[Tickets] (
+                            [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                            [Subject] NVARCHAR(200) NOT NULL,
+                            [Description] NVARCHAR(MAX) NULL,
+                            [Status] NVARCHAR(50) NOT NULL DEFAULT 'Open',
+                            [Priority] NVARCHAR(50) NOT NULL DEFAULT 'Medium',
+                            [ContactId] INT NULL,
+                            [AssignedToUserId] INT NULL,
+                            [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                            [UpdatedAt] DATETIME2 NULL,
+                            [ResolvedAt] DATETIME2 NULL,
+                            [ClosedAt] DATETIME2 NULL,
+                            CONSTRAINT FK_Tickets_Contacts FOREIGN KEY (ContactId) REFERENCES Contacts(Id),
+                            CONSTRAINT FK_Tickets_Users FOREIGN KEY (AssignedToUserId) REFERENCES TenantUsers(Id)
+                        );
+                    END
+                    ELSE
+                    BEGIN
+                        -- Ensure analytic columns exist in existing table
+                        IF NOT EXISTS(SELECT * FROM sys.columns WHERE Name = N'ResolvedAt' AND Object_ID = Object_ID(N'Tickets'))
+                            ALTER TABLE [Tickets] ADD [ResolvedAt] DATETIME2 NULL;
+                        IF NOT EXISTS(SELECT * FROM sys.columns WHERE Name = N'ClosedAt' AND Object_ID = Object_ID(N'Tickets'))
+                            ALTER TABLE [Tickets] ADD [ClosedAt] DATETIME2 NULL;
+                    END
+
+                    IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[TicketComments]') AND type in (N'U'))
+                    BEGIN
+                        CREATE TABLE [dbo].[TicketComments] (
+                            [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                            [TicketId] INT NOT NULL,
+                            [UserId] INT NULL,
+                            [Body] NVARCHAR(MAX) NOT NULL,
+                            [IsInternalNote] BIT NOT NULL DEFAULT 0,
+                            [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                            CONSTRAINT FK_TicketComments_Tickets FOREIGN KEY (TicketId) REFERENCES Tickets(Id) ON DELETE CASCADE,
+                            CONSTRAINT FK_TicketComments_Users FOREIGN KEY (UserId) REFERENCES TenantUsers(Id)
+                        );
+                    END
                     ";
                     command.ExecuteNonQuery();
                 }

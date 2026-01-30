@@ -114,6 +114,10 @@ namespace CRM.Api.Data
         public DbSet<Webhook> Webhooks { get; set; }
         public DbSet<WebhookLog> WebhookLogs { get; set; }
 
+        // Helpdesk Support (Week 17)
+        public DbSet<Ticket> Tickets { get; set; }
+        public DbSet<TicketComment> TicketComments { get; set; }
+
         // Audit Logging (Week 15)
         public DbSet<AuditLog> AuditLogs { get; set; }
 

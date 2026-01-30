@@ -2,7 +2,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
     Home, Users, Building2, UsersRound, Briefcase, CheckSquare, History,
     BarChart3, Megaphone, Lightbulb, TrendingUp, Calendar, Search, Mail,
-    Settings, Table, MessageSquare, Calculator, FileText, Cloud, Package, Zap, Layout, BookOpen
+    Settings, Table, MessageSquare, Calculator, FileText, Cloud, Package, Zap, Layout, BookOpen,
+    GitBranch, LifeBuoy
 } from 'lucide-react';
 
 const Sidebar = () => {
@@ -22,7 +23,9 @@ const Sidebar = () => {
         { path: '/opportunities/forecast', icon: TrendingUp, label: 'Sales Forecast' },
         { path: '/products', icon: Package, label: 'Products' },
         { path: '/quotes', icon: FileText, label: 'Quotes' },
-        { path: '/workflows', icon: Zap, label: 'Workflows' },
+        { path: '/workflows', icon: GitBranch, label: 'Workflows' }, // Week 16
+        { path: '/tickets', icon: LifeBuoy, label: 'Support' }, // Week 17
+        { path: '/tickets/analytics', icon: BarChart3, label: 'Support Analytics' },
     ];
 
     const activityItems = [
@@ -167,7 +170,7 @@ const MenuItem = ({ item, isActive, onClick }: any) => {
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all group ${isActive
                 ? 'bg-[#6366F1] text-white shadow-lg shadow-indigo-900/50'
                 : 'text-slate-300 hover:bg-[#34495E] hover:text-white'
-                }`}
+                } `}
         >
             <Icon size={18} className={`${isActive ? 'text-white' : 'text-slate-400 group-hover:text-indigo-400'} transition-colors`} />
             <span className="text-xs font-bold uppercase tracking-wide">{item.label}</span>

@@ -24,8 +24,8 @@ namespace CRM.Api.Models
         public DateTime? LastLogin { get; set; }
 
         // 2FA Properties
-        public bool TwoFactorEnabled { get; set; } = false;
-        public string? TwoFactorSecret { get; set; }
-        public string? RecoveryCodes { get; set; } // Stored as JSON array
+        // public bool TwoFactorEnabled { get; set; } = false;
+        // public string? TwoFactorSecret { get; set; }
+        // public string? RecoveryCodes { get; set; } // Stored as JSON array
     }
 }

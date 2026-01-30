@@ -51,6 +51,9 @@ import ProductsPage from './pages/ProductsPage';
 import QuotesPage from './pages/QuotesPage';
 import QuoteDetailPage from './pages/QuoteDetailPage';
 import WorkflowsPage from './pages/WorkflowsPage';
+import TicketsPage from './pages/TicketsPage';
+import TicketDetailPage from './pages/TicketDetailPage';
+import HelpdeskAnalyticsPage from './pages/HelpdeskAnalyticsPage';
 import CustomFieldsPage from './pages/CustomFieldsPage';
 import LandingPageBuilder from './components/marketing/LandingPageBuilder';
 import QuoteTemplatesPage from './pages/admin/QuoteTemplatesPage';
@@ -165,6 +168,21 @@ const AppContent = () => {
                             <Route path="/workflows" element={
                                 <ProtectedRoute>
                                     <WorkflowsPage />
+                                </ProtectedRoute>
+                            } />
+                            <Route path="/tickets" element={
+                                <ProtectedRoute>
+                                    <TicketsPage />
+                                </ProtectedRoute>
+                            } />
+                            <Route path="/tickets/:id" element={
+                                <ProtectedRoute>
+                                    <TicketDetailPage />
+                                </ProtectedRoute>
+                            } />
+                            <Route path="/tickets/analytics" element={
+                                <ProtectedRoute>
+                                    <HelpdeskAnalyticsPage />
                                 </ProtectedRoute>
                             } />
                             <Route path="/admin/custom-fields" element={
