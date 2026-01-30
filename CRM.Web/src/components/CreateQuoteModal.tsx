@@ -1,16 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, Check, X } from 'lucide-react';
 import api from '../api/api';
-
-interface Product {
-    id: number;
-    name: string;
-    sku?: string;
-    price: number;
-    category: string;
-    isTaxable: boolean;
-    taxRate: number;
-}
+import ProductPicker from './products/ProductPicker';
+import type { ProductSearchResult } from '../api/productsApi';
 
 interface CreateQuoteModalProps {
     onClose: () => void;
@@ -25,7 +17,6 @@ interface CreateQuoteModalProps {
 }
 
 const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalProps) => {
-    const [products, setProducts] = useState<Product[]>([]);
     const [contacts, setContacts] = useState<any[]>([]);
     const [companies, setCompanies] = useState<any[]>([]);
     const [formData, setFormData] = useState({
@@ -44,12 +35,10 @@ const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalP
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [productsRes, contactsRes, companiesRes] = await Promise.all([
-                    api.get('/products?activeOnly=true'),
+                const [contactsRes, companiesRes] = await Promise.all([
                     api.get('/contacts'),
                     api.get('/companies')
                 ]);
-                setProducts(productsRes.data);
                 setContacts(contactsRes.data);
                 setCompanies(companiesRes.data);
             } catch (error) {
@@ -74,19 +63,20 @@ const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalP
     const updateLineItem = (index: number, field: string, value: any) => {
         const updated = [...lineItems];
         updated[index][field] = value;
+        setLineItems(updated);
+    };
 
-        // If product selected, populate fields
-        if (field === 'productId' && value) {
-            const product = products.find(p => p.id === parseInt(value));
-            if (product) {
-                updated[index].name = product.name;
-                updated[index].sku = product.sku;
-                updated[index].unitPrice = product.price;
-                updated[index].isTaxable = product.isTaxable;
-                updated[index].taxRate = product.taxRate;
-            }
+    const handleProductSelect = (index: number, product: ProductSearchResult) => {
+        const updated = [...lineItems];
+        updated[index].productId = product.id;
+        updated[index].name = product.name;
+        updated[index].sku = product.sku;
+        updated[index].unitPrice = product.price;
+        // Check for taxable status if available in product result
+        if (product.isTaxable !== undefined) {
+            updated[index].isTaxable = product.isTaxable;
+            updated[index].taxRate = product.taxRate || 0;
         }
-
         setLineItems(updated);
     };
 
@@ -268,7 +258,7 @@ const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalP
                                     </button>
                                 </div>
                             ) : (
-                                <div className="overflow-x-auto">
+                                <div className="overflow-x-auto min-h-[200px]">
                                     <table className="w-full text-sm">
                                         <thead className="bg-slate-50 border-b border-slate-200">
                                             <tr>
@@ -283,25 +273,18 @@ const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalP
                                             {lineItems.map((item, index) => (
                                                 <tr key={index} className="hover:bg-slate-50/50 transition-colors">
                                                     <td className="px-4 py-3">
-                                                        <select
-                                                            value={item.productId || ''}
-                                                            onChange={(e) => updateLineItem(index, 'productId', e.target.value)}
-                                                            className="w-full px-2 py-1.5 border border-slate-200 rounded font-medium text-sm mb-2 focus:ring-2 focus:ring-indigo-500 transition-all"
-                                                        >
-                                                            <option value="">-- Select Product --</option>
-                                                            {products.map(p => (
-                                                                <option key={p.id} value={p.id}>
-                                                                    {p.name} ({p.sku || 'No SKU'}) - ${p.price}
-                                                                </option>
-                                                            ))}
-                                                        </select>
-
+                                                        <div className="mb-2">
+                                                            <ProductPicker
+                                                                onSelect={(p) => handleProductSelect(index, p)}
+                                                                placeholder={item.name || "Search products..."}
+                                                            />
+                                                        </div>
                                                         <input
                                                             type="text"
                                                             value={item.name}
                                                             onChange={(e) => updateLineItem(index, 'name', e.target.value)}
-                                                            className="w-full px-2 py-1.5 border border-slate-200 rounded font-medium text-sm focus:ring-2 focus:ring-indigo-500 transition-all"
-                                                            placeholder="Item name / description"
+                                                            className="w-full px-2 py-1.5 border border-slate-200 rounded font-medium text-sm focus:ring-2 focus:ring-indigo-500 transition-all placeholder:text-slate-300"
+                                                            placeholder="Custom item name"
                                                         />
                                                     </td>
                                                     <td className="px-4 py-3 align-top">

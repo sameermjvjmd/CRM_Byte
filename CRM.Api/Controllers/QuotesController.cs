@@ -211,6 +211,18 @@ namespace CRM.Api.Controllers
             try
             {
                 await _context.SaveChangesAsync();
+
+                // Trigger workflow for Quote Update
+                await _workflowService.TriggerOnUpdate("Quote", id, new
+                {
+                    existingQuote.Id,
+                    existingQuote.QuoteNumber,
+                    existingQuote.Subject,
+                    existingQuote.Status,
+                    existingQuote.Total,
+                    existingQuote.ContactId,
+                    existingQuote.LastModifiedAt
+                });
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -261,6 +273,17 @@ namespace CRM.Api.Controllers
 
             await _context.SaveChangesAsync();
 
+            // Trigger workflow for Quote Sent
+            await _workflowService.TriggerOnUpdate("Quote", id, new
+            {
+                quote.Id,
+                quote.QuoteNumber,
+                quote.Subject,
+                quote.Status,
+                quote.Total,
+                quote.LastModifiedAt
+            });
+
             return Ok(new { message = "Quote sent successfully", sentTo = request.Email });
         }
 
@@ -304,6 +327,19 @@ namespace CRM.Api.Controllers
 
             await _context.SaveChangesAsync();
 
+            // Trigger workflow for Quote Accepted
+            await _workflowService.TriggerOnUpdate("Quote", id, new
+            {
+                quote.Id,
+                quote.QuoteNumber,
+                quote.Subject,
+                quote.Status,
+                quote.Total,
+                quote.AcceptedDate,
+                quote.AcceptedByName,
+                quote.LastModifiedAt
+            });
+
             return Ok(new { message = "Quote accepted", acceptedAt = quote.AcceptedDate });
         }
 
@@ -323,6 +359,19 @@ namespace CRM.Api.Controllers
             quote.LastModifiedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
+
+            // Trigger workflow for Quote Declined
+            await _workflowService.TriggerOnUpdate("Quote", id, new
+            {
+                quote.Id,
+                quote.QuoteNumber,
+                quote.Subject,
+                quote.Status,
+                quote.Total,
+                quote.DeclinedDate,
+                quote.DeclineReason,
+                quote.LastModifiedAt
+            });
 
             return Ok(new { message = "Quote declined", reason = request.Reason });
         }
@@ -385,6 +434,19 @@ namespace CRM.Api.Controllers
 
             await _context.SaveChangesAsync();
 
+            // Trigger workflow for Quote Accepted (Public)
+            await _workflowService.TriggerOnUpdate("Quote", quote.Id, new
+            {
+                quote.Id,
+                quote.QuoteNumber,
+                quote.Subject,
+                quote.Status,
+                quote.Total,
+                quote.AcceptedDate,
+                quote.AcceptedByName,
+                quote.LastModifiedAt
+            });
+
             return Ok(new { message = "Quote accepted", acceptedAt = quote.AcceptedDate });
         }
 
@@ -404,6 +466,19 @@ namespace CRM.Api.Controllers
             quote.LastModifiedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
+
+            // Trigger workflow for Quote Declined (Public)
+            await _workflowService.TriggerOnUpdate("Quote", quote.Id, new
+            {
+                quote.Id,
+                quote.QuoteNumber,
+                quote.Subject,
+                quote.Status,
+                quote.Total,
+                quote.DeclinedDate,
+                quote.DeclineReason,
+                quote.LastModifiedAt
+            });
 
             return Ok(new { message = "Quote declined", reason = request.Reason });
         }

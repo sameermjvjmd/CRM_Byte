@@ -454,38 +454,23 @@ namespace CRM.Api.Services
         {
             var parameters = ParseParameters(workflow.ActionParameters);
             var toRaw = parameters.GetValueOrDefault("to", "");
-            var subject = parameters.GetValueOrDefault("subject", $"Notification from Workflow: {workflow.Name}");
-            var body = parameters.GetValueOrDefault("body", "This is an automated email.");
+            var subjectRaw = parameters.GetValueOrDefault("subject", $"Notification from Workflow: {workflow.Name}");
+            var bodyRaw = parameters.GetValueOrDefault("body", "This is an automated email.");
             
-            // Resolve IEmailService
-            using var scope = _serviceProvider.CreateScope();
-            var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+            // Resolve Token Values
+            // We need to fetch the primary entity to resolve tokens
+            var primaryEntity = await FetchEntityAsync(workflow.EntityType, entityId);
+            
+            // Resolve Tokens in To, Subject, Body
+            string toEmail = ResolveTokens(toRaw, workflow.EntityType, primaryEntity, entityData);
+            string subject = ResolveTokens(subjectRaw, workflow.EntityType, primaryEntity, entityData);
+            string body = ResolveTokens(bodyRaw, workflow.EntityType, primaryEntity, entityData);
 
-            // Determine recipient email dynamically
-            string toEmail = "";
-            if (toRaw.Contains("@"))
-            {
-                toEmail = toRaw;
-            }
-            else if (toRaw.StartsWith("{") && toRaw.EndsWith("}"))
-            {
-                // Simple token replacement logic (e.g. {Contact.Email})
-                // Since 'entityData' is passed as object/anonymous, we'd need to parse it properly
-                // For MVP, we'll try to guess based on entity type if "to" is missing
-                
-                // TODO: Implement proper token replacement
-                // For now, if toRaw is placeholders, we try to extract from entity
-                if (workflow.EntityType == "Contact")
-                {
-                    var contact = await _context.Contacts.FindAsync(entityId);
-                    toEmail = contact?.Email ?? "";
-                }
-            }
-
+            // Fallback logic for recipient if still empty
             if (string.IsNullOrEmpty(toEmail) && workflow.EntityType == "Contact")
             {
                  // Default to contact's email if Contact workflow
-                 var contact = await _context.Contacts.FindAsync(entityId);
+                 var contact = primaryEntity as Contact;
                  toEmail = contact?.Email ?? "";
             }
 
@@ -494,9 +479,85 @@ namespace CRM.Api.Services
                 throw new Exception("Could not determine recipient email address");
             }
 
+            // Resolve IEmailService
+            using var scope = _serviceProvider.CreateScope();
+            var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+
             await emailService.SendEmailAsync(toEmail, subject, body, true);
             
             return new { sent = true, to = toEmail };
+        }
+
+        private string ResolveTokens(string template, string entityType, object? primaryEntity, object? entityData)
+        {
+            if (string.IsNullOrEmpty(template) || primaryEntity == null) return template;
+
+            var result = template;
+            var tokenStart = "{";
+            var tokenEnd = "}";
+            
+            // Find all tokens: {Entity.Property}
+            int currentIndex = 0;
+            while (currentIndex < result.Length)
+            {
+                int start = result.IndexOf(tokenStart, currentIndex);
+                if (start == -1) break;
+                
+                int end = result.IndexOf(tokenEnd, start);
+                if (end == -1) break;
+                
+                string token = result.Substring(start + 1, end - start - 1); // e.g., Contact.FirstName
+                string replacement = "";
+
+                // Try to resolve token
+                try 
+                {
+                    replacement = GetTokenValue(token, entityType, primaryEntity, entityData);
+                }
+                catch
+                {
+                    replacement = ""; // Or keep token? commonly empty string is safer
+                }
+
+                result = result.Remove(start, end - start + 1).Insert(start, replacement);
+                
+                // Advance index past the replacement
+                currentIndex = start + replacement.Length;
+            }
+
+            return result;
+        }
+
+        private string GetTokenValue(string token, string entityType, object primaryEntity, object? entityData)
+        {
+            // Token format: "Property" or "Entity.Property" or "Entity.Object.Property"
+            var parts = token.Split('.');
+            
+            // If token starts with EntityType (e.g. Contact.FirstName where EntityType=Contact)
+            // Or generic "Entity.Property"
+            object? currentObj = primaryEntity;
+            int startPart = 0;
+
+            if (parts.Length > 1 && (parts[0].Equals(entityType, StringComparison.OrdinalIgnoreCase) || parts[0].Equals("Entity", StringComparison.OrdinalIgnoreCase)))
+            {
+                startPart = 1;
+            }
+            
+            // Traverse properties
+            for (int i = startPart; i < parts.Length; i++)
+            {
+                if (currentObj == null) return "";
+                
+                var propName = parts[i];
+                var type = currentObj.GetType();
+                var prop = type.GetProperty(propName, BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance);
+                
+                if (prop == null) return ""; // Property not found
+                
+                currentObj = prop.GetValue(currentObj);
+            }
+
+            return currentObj?.ToString() ?? "";
         }
 
         private async Task<object> SendWebhook(WorkflowRule workflow, int entityId, object entityData)
