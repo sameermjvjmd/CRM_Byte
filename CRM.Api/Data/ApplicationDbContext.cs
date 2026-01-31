@@ -15,6 +15,8 @@ namespace CRM.Api.Data
         {
         }
 
+        public DbSet<Article> Articles { get; set; }
+
         public DbSet<Contact> Contacts { get; set; }
         public DbSet<Company> Companies { get; set; }
         public DbSet<Group> Groups { get; set; }

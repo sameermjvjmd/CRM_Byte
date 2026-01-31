@@ -26,6 +26,7 @@ const Sidebar = () => {
         { path: '/workflows', icon: GitBranch, label: 'Workflows' }, // Week 16
         { path: '/tickets', icon: LifeBuoy, label: 'Support' }, // Week 17
         { path: '/tickets/analytics', icon: BarChart3, label: 'Support Analytics' },
+        { path: '/knowledge-base', icon: BookOpen, label: 'Knowledge Base' },
     ];
 
     const activityItems = [

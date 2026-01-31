@@ -58,6 +58,9 @@ import CustomFieldsPage from './pages/CustomFieldsPage';
 import LandingPageBuilder from './components/marketing/LandingPageBuilder';
 import QuoteTemplatesPage from './pages/admin/QuoteTemplatesPage';
 import PublicLandingPage from './pages/PublicLandingPage';
+import KnowledgeBasePage from './pages/KnowledgeBasePage';
+import ArticleEditorPage from './pages/ArticleEditorPage';
+import ArticleViewPage from './pages/ArticleViewPage';
 import WinLossAnalysisPage from './pages/WinLossAnalysisPage';
 import DealVelocityPage from './pages/DealVelocityPage';
 import SalesLeaderboardPage from './pages/SalesLeaderboardPage';
@@ -196,7 +199,33 @@ const AppContent = () => {
                                 </ProtectedRoute>
                             } />
 
-                            {/* Marketing Landing Pages */}
+                            <Route path="/admin/quote-templates" element={
+                                <ProtectedRoute>
+                                    <QuoteTemplatesPage />
+                                </ProtectedRoute>
+                            } />
+
+                            {/* Knowledge Base */}
+                            <Route path="/knowledge-base" element={
+                                <ProtectedRoute>
+                                    <KnowledgeBasePage />
+                                </ProtectedRoute>
+                            } />
+                            <Route path="/knowledge-base/new" element={
+                                <ProtectedRoute>
+                                    <ArticleEditorPage />
+                                </ProtectedRoute>
+                            } />
+                            <Route path="/knowledge-base/:id" element={
+                                <ProtectedRoute>
+                                    <ArticleViewPage />
+                                </ProtectedRoute>
+                            } />
+                            <Route path="/knowledge-base/:id/edit" element={
+                                <ProtectedRoute>
+                                    <ArticleEditorPage />
+                                </ProtectedRoute>
+                            } />
                             <Route path="/marketing/pages/:id/edit" element={
                                 <ProtectedRoute>
                                     <LandingPageBuilder />

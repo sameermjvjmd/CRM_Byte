@@ -251,6 +251,23 @@ namespace CRM.Api.Data
                             CONSTRAINT FK_TicketComments_Users FOREIGN KEY (UserId) REFERENCES TenantUsers(Id)
                         );
                     END
+
+                    -- Knowledge Base Module
+                    IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Articles]') AND type in (N'U'))
+                    BEGIN
+                        CREATE TABLE [dbo].[Articles] (
+                            [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                            [Title] NVARCHAR(200) NOT NULL,
+                            [Content] NVARCHAR(MAX) NOT NULL DEFAULT '',
+                            [Category] NVARCHAR(100) NOT NULL DEFAULT 'General',
+                            [Tags] NVARCHAR(200) NULL,
+                            [IsPublished] BIT NOT NULL DEFAULT 0,
+                            [AuthorId] INT NULL,
+                            [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                            [UpdatedAt] DATETIME2 NULL,
+                            CONSTRAINT FK_Articles_Users FOREIGN KEY (AuthorId) REFERENCES TenantUsers(Id)
+                        );
+                    END
                     ";
                     command.ExecuteNonQuery();
                 }
