@@ -3,6 +3,7 @@ import { User, Shield, Key, Save, AlertCircle, CheckCircle } from 'lucide-react'
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import profileApi, { type UpdateProfileRequest, type ChangePasswordRequest } from '../api/profileApi';
+import authApi from '../api/authApi';
 import { TwoFactorSetup } from '../components/auth/TwoFactorSetup';
 
 const ProfilePage = () => {

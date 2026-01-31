@@ -1,4 +1,4 @@
-
+import { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
@@ -70,14 +70,16 @@ import SavedSearchesPage from './pages/SavedSearchesPage';
 import UserGuidePage from './pages/UserGuidePage';
 import GlobalSearch from './components/search/GlobalSearch';
 import ProfilePage from './pages/ProfilePage';
-import AuditLogsPage from './pages/AuditLogsPage';
+import AuditLogsPage from './pages/admin/AuditLogsPage';
 import { useGlobalSearch } from './hooks/useGlobalSearch';
 
 const AppContent = () => {
     const location = useLocation();
     const { isOpen, closeSearch } = useGlobalSearch();
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     const isPublicPage = location.pathname === '/login' ||
+        location.pathname === '/login/verify-2fa' ||
         location.pathname === '/register' ||
         location.pathname.startsWith('/portal') ||
         location.pathname.startsWith('/pages');
@@ -89,13 +91,18 @@ const AppContent = () => {
 
             {!isPublicPage && (
                 <>
-                    <TopNavigation />
+                    <TopNavigation onToggleSidebar={() => setIsMobileMenuOpen(!isMobileMenuOpen)} />
                     <ReminderNotification />
                 </>
             )}
 
             <div className="flex flex-1 min-h-0">
-                {!isPublicPage && <Sidebar />}
+                {!isPublicPage && (
+                    <Sidebar
+                        isOpen={isMobileMenuOpen}
+                        onClose={() => setIsMobileMenuOpen(false)}
+                    />
+                )}
 
                 <div className="flex-1 flex flex-col min-w-0">
                     {!isPublicPage && <ActionToolbar />}

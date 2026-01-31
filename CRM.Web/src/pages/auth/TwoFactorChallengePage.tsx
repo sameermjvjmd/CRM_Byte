@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Shield, ArrowRight, Loader2 } from 'lucide-react';
-import { authApi } from '../../api/authApi';
+import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 
 const TwoFactorChallengePage = () => {
@@ -11,7 +11,9 @@ const TwoFactorChallengePage = () => {
     const [loading, setLoading] = useState(false);
 
     // Get email and tempToken from location state (passed from LoginPage)
+    // Also support getting them from URL params if needed in future
     const { email, tempToken } = location.state || {};
+    const { verify2FA } = useAuth(); // Destructure verify2FA from context
 
     useEffect(() => {
         if (!email) {
@@ -26,12 +28,14 @@ const TwoFactorChallengePage = () => {
 
         setLoading(true);
         try {
-            const response = await authApi.validate2FA(email, code, tempToken);
-            if (response.success) {
+            // Use context method to ensure state is updated
+            const result = await verify2FA(email, code, tempToken);
+
+            if (result.success) {
                 toast.success('Login successful!');
                 navigate('/');
             } else {
-                toast.error(response.message || 'Invalid code');
+                toast.error(result.message || 'Invalid code');
             }
         } catch (error) {
             console.error('2FA Verification failed', error);

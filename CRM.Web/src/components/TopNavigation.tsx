@@ -1,12 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, Bell, ChevronDown, HelpCircle, LogOut, User, Settings, Shield, Building, TrendingUp } from 'lucide-react';
+import { Search, Bell, ChevronDown, HelpCircle, LogOut, User, Settings, Shield, Building, TrendingUp, Menu } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { searchApi, type SearchResult } from '../api/searchApi';
 import { Filter } from 'lucide-react';
 import AdvancedSearchModal from './modals/AdvancedSearch/AdvancedSearchModal';
 
-const TopNavigation = () => {
+interface TopNavigationProps {
+    onToggleSidebar?: () => void;
+}
+
+const TopNavigation = ({ onToggleSidebar }: TopNavigationProps) => {
     const navigate = useNavigate();
     const { user, logout, hasRole } = useAuth();
     const [showUserMenu, setShowUserMenu] = useState(false);
@@ -103,16 +107,31 @@ const TopNavigation = () => {
     };
 
     return (
-        <div className="bg-[#1E3A5F] text-white px-6 py-3 flex items-center justify-between shadow-lg z-50">
-            {/* Logo */}
-            <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
-                <div className="bg-[#6366F1] p-2 rounded-lg shadow-md">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="white">
-                        <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z" />
-                    </svg>
+        <div className="bg-[#1E3A5F] text-white px-4 md:px-6 py-3 flex items-center justify-between shadow-lg z-50 relative">
+            {/* Mobile Menu & Logo */}
+            <div className="flex items-center gap-3">
+                <button
+                    onClick={onToggleSidebar}
+                    className="p-1 md:hidden hover:bg-[#2A4A6F] rounded text-indigo-200"
+                >
+                    <Menu size={24} />
+                </button>
+
+                <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
+                    <div className="bg-[#6366F1] p-2 rounded-lg shadow-md hidden sm:block">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z" />
+                        </svg>
+                    </div>
+                    {/* Simplified Logo for Mobile */}
+                    <div className="bg-[#6366F1] p-1.5 rounded-md shadow-md sm:hidden">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="white">
+                            <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z" />
+                        </svg>
+                    </div>
+                    <span className="font-black text-lg tracking-tight">RELAVO</span>
+                    <span className="text-xs font-bold text-indigo-300 ml-1 hidden sm:inline">CRM</span>
                 </div>
-                <span className="font-black text-lg tracking-tight">RELAVO</span>
-                <span className="text-xs font-bold text-indigo-300 ml-1">CRM</span>
             </div>
 
             {/* Search & Utilities */}

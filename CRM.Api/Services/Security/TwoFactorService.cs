@@ -26,8 +26,10 @@ namespace CRM.Api.Services.Security
             if (string.IsNullOrEmpty(secret) || string.IsNullOrEmpty(token)) return false;
 
             var tfa = new TwoFactorAuthenticator();
+            // Remove any spaces or dashes from the secret (ManualEntryKey often has spaces)
+            var cleanSecret = secret.Replace(" ", "").Replace("-", "");
             // Since we return/store the ManualEntryKey (Base32), we must validate it as Base32
-            return tfa.ValidateTwoFactorPIN(secret, token, true);
+            return tfa.ValidateTwoFactorPIN(cleanSecret, token, true);
         }
 
         public List<string> GenerateRecoveryCodes()

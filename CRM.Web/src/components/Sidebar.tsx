@@ -3,12 +3,23 @@ import {
     Home, Users, Building2, UsersRound, Briefcase, CheckSquare, History,
     BarChart3, Megaphone, Lightbulb, TrendingUp, Calendar, Search, Mail,
     Settings, Table, MessageSquare, Calculator, FileText, Cloud, Package, Zap, Layout, BookOpen,
-    GitBranch, LifeBuoy
+    GitBranch, LifeBuoy, X
 } from 'lucide-react';
 
-const Sidebar = () => {
+interface SidebarProps {
+    isOpen?: boolean;
+    onClose?: () => void;
+}
+
+const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
     const navigate = useNavigate();
     const location = useLocation();
+
+    // Close sidebar on navigation (mobile)
+    const handleNavigation = (path: string) => {
+        navigate(path);
+        if (onClose) onClose();
+    };
 
     const workspaceItems = [
         { path: '/', icon: Home, label: 'Home' },
@@ -64,102 +75,124 @@ const Sidebar = () => {
     ];
 
     return (
-        <div className="w-64 bg-[#2C3E50] text-white h-screen flex flex-col shadow-2xl overflow-y-auto custom-scrollbar">
-            {/* Workspace Section */}
-            <div className="p-4 border-b border-[#34495E]">
-                <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
-                    Workspace
-                </div>
-                <div className="space-y-1">
-                    {workspaceItems.map((item) => (
-                        <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => navigate(item.path)} />
-                    ))}
-                </div>
-            </div>
+        <>
+            {/* Mobile Backdrop */}
+            {isOpen && (
+                <div
+                    className="fixed inset-0 bg-black/50 z-40 md:hidden"
+                    onClick={onClose}
+                />
+            )}
 
-            {/* Entities Section */}
-            <div className="p-4 border-b border-[#34495E]">
-                <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
-                    Sales & Tasks
+            {/* Sidebar Container */}
+            <div className={`
+                fixed inset-y-0 left-0 z-40 w-64 bg-[#2C3E50] text-white shadow-2xl transform transition-transform duration-300 ease-in-out md:translate-x-0 md:static md:h-screen md:flex md:flex-col overflow-y-auto custom-scrollbar
+                ${isOpen ? 'translate-x-0' : '-translate-x-full'}
+            `}>
+                {/* Mobile Header */}
+                <div className="md:hidden flex items-center justify-between p-4 border-b border-[#34495E]">
+                    <span className="font-black text-lg">MENU</span>
+                    <button onClick={onClose} className="p-2 hover:bg-[#34495E] rounded-lg">
+                        <X size={20} />
+                    </button>
                 </div>
-                <div className="space-y-1">
-                    {entityItems.map((item) => (
-                        <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => navigate(item.path)} />
-                    ))}
-                </div>
-            </div>
 
-            {/* Activities Section */}
-            <div className="p-4 border-b border-[#34495E]">
-                <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
-                    Activities
+                {/* Workspace Section */}
+                <div className="p-4 border-b border-[#34495E]">
+                    <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
+                        Workspace
+                    </div>
+                    <div className="space-y-1">
+                        {workspaceItems.map((item) => (
+                            <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => handleNavigation(item.path)} />
+                        ))}
+                    </div>
                 </div>
-                <div className="space-y-1">
-                    {activityItems.map((item) => (
-                        <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => navigate(item.path)} />
-                    ))}
-                </div>
-            </div>
 
-            {/* Tools Section */}
-            <div className="p-4 border-b border-[#34495E]">
-                <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
-                    Tools
+                {/* Entities Section */}
+                <div className="p-4 border-b border-[#34495E]">
+                    <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
+                        Sales & Tasks
+                    </div>
+                    <div className="space-y-1">
+                        {entityItems.map((item) => (
+                            <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => handleNavigation(item.path)} />
+                        ))}
+                    </div>
                 </div>
-                <div className="space-y-1">
-                    {toolItems.map((item) => (
-                        <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => navigate(item.path)} />
-                    ))}
-                </div>
-            </div>
 
-            {/* Insights Section */}
-            <div className="p-4 border-b border-[#34495E]">
-                <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
-                    Insights
+                {/* Activities Section */}
+                <div className="p-4 border-b border-[#34495E]">
+                    <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
+                        Activities
+                    </div>
+                    <div className="space-y-1">
+                        {activityItems.map((item) => (
+                            <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => handleNavigation(item.path)} />
+                        ))}
+                    </div>
                 </div>
-                <div className="space-y-1">
-                    {insightItems.map((item) => (
-                        <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => navigate(item.path)} />
-                    ))}
-                </div>
-            </div>
 
-            {/* Admin Section */}
-            <div className="p-4 border-b border-[#34495E]">
-                <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
-                    Administration
+                {/* Tools Section */}
+                <div className="p-4 border-b border-[#34495E]">
+                    <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
+                        Tools
+                    </div>
+                    <div className="space-y-1">
+                        {toolItems.map((item) => (
+                            <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => handleNavigation(item.path)} />
+                        ))}
+                    </div>
                 </div>
-                <div className="space-y-1">
-                    {adminItems.map((item) => (
-                        <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => navigate(item.path)} />
-                    ))}
-                </div>
-            </div>
 
-            {/* Help & Support Section */}
-            <div className="p-4 border-b border-[#34495E]">
-                <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
-                    Help & Support
+                {/* Insights Section */}
+                <div className="p-4 border-b border-[#34495E]">
+                    <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
+                        Insights
+                    </div>
+                    <div className="space-y-1">
+                        {insightItems.map((item) => (
+                            <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => handleNavigation(item.path)} />
+                        ))}
+                    </div>
                 </div>
-                <div className="space-y-1">
-                    {helpItems.map((item) => (
-                        <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => navigate(item.path)} />
-                    ))}
-                </div>
-            </div>
 
-            {/* Nexus Cloud */}
-            <div className="p-4 mt-auto border-t border-[#34495E]">
-                <div className="flex items-center gap-3 p-3 rounded-lg bg-[#1a252f] hover:bg-[#253340] transition-all cursor-pointer group">
-                    <Cloud size={18} className="text-blue-400" />
-                    <div className="flex-1">
-                        <div className="text-xs font-black text-white">Relavo CRM</div>
-                        <div className="text-[9px] font-bold text-slate-400">User: Sameer MJ</div>
+                {/* Admin Section */}
+                <div className="p-4 border-b border-[#34495E]">
+                    <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
+                        Administration
+                    </div>
+                    <div className="space-y-1">
+                        {adminItems.map((item) => (
+                            <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => handleNavigation(item.path)} />
+                        ))}
+                    </div>
+                </div>
+
+                {/* Help & Support Section */}
+                <div className="p-4 border-b border-[#34495E]">
+                    <div className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3">
+                        Help & Support
+                    </div>
+                    <div className="space-y-1">
+                        {helpItems.map((item) => (
+                            <MenuItem key={item.path} item={item} isActive={location.pathname === item.path} onClick={() => handleNavigation(item.path)} />
+                        ))}
+                    </div>
+                </div>
+
+                {/* Nexus Cloud */}
+                <div className="p-4 mt-auto border-t border-[#34495E]">
+                    <div className="flex items-center gap-3 p-3 rounded-lg bg-[#1a252f] hover:bg-[#253340] transition-all cursor-pointer group">
+                        <Cloud size={18} className="text-blue-400" />
+                        <div className="flex-1">
+                            <div className="text-xs font-black text-white">Relavo CRM</div>
+                            <div className="text-[9px] font-bold text-slate-400">User: Sameer MJ</div>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </>
     );
 };
 

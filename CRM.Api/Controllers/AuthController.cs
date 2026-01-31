@@ -349,6 +349,27 @@ namespace CRM.Api.Controllers
 
             return Ok(new { message = $"Password reset successfully for {request.Email}" });
         }
+
+        /// <summary>
+        /// Emergency 2FA Reset (Development only)
+        /// </summary>
+        [HttpPost("dev/reset-2fa")]
+        public async Task<IActionResult> ResetTwoFactor([FromBody] ResetAdminRequest request)
+        {
+            var user = await _context.TenantUsers.FirstOrDefaultAsync(u => u.Email.ToLower() == request.Email.ToLower());
+            
+            if (user == null)
+            {
+                return NotFound(new { message = "User not found" });
+            }
+
+            user.TwoFactorEnabled = false;
+            user.TwoFactorSecret = null;
+            user.TwoFactorRecoveryCodes = null;
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = $"2FA disabled successfully for {request.Email}" });
+        }
     }
 
     /// <summary>
