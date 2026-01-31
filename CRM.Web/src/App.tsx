@@ -25,6 +25,7 @@ import ReportsPage from './pages/ReportsPage';
 import CompanyDetailPage from './pages/CompanyDetailPage';
 import GroupDetailPage from './pages/GroupDetailPage';
 import LoginPage from './pages/LoginPage';
+import TwoFactorChallengePage from './pages/auth/TwoFactorChallengePage';
 import RegisterTenantPage from './pages/RegisterTenantPage';
 import ToolsPage from './pages/ToolsPage';
 import UserManagementPage from './pages/UserManagementPage';
@@ -103,6 +104,7 @@ const AppContent = () => {
                         <Routes>
                             {/* Public Routes */}
                             <Route path="/login" element={<LoginPage />} />
+                            <Route path="/login/verify-2fa" element={<TwoFactorChallengePage />} />
                             <Route path="/register" element={<RegisterTenantPage />} />
                             <Route path="/portal/quotes/:token" element={<PublicQuotePage />} />
                             <Route path="/pages/:slug" element={<PublicLandingPage />} />

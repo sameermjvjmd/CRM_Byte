@@ -3,7 +3,7 @@ import { User, Shield, Key, Save, AlertCircle, CheckCircle } from 'lucide-react'
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import profileApi, { type UpdateProfileRequest, type ChangePasswordRequest } from '../api/profileApi';
-import TwoFactorSetup from '../components/auth/TwoFactorSetup';
+import { TwoFactorSetup } from '../components/auth/TwoFactorSetup';
 
 const ProfilePage = () => {
     const { user, refreshUser } = useAuth(); // Assuming refreshUser exists, if not I'll just rely on state or reload
@@ -215,7 +215,7 @@ const ProfilePage = () => {
                                     {user?.roles?.includes('Admin') ? (
                                         <div className="max-w-2xl">
                                             {user?.twoFactorEnabled ? (
-                                                <div className="bg-green-50 border border-green-200 rounded-xl p-6 mb-4">
+                                                <div className="bg-green-50 border border-green-200 rounded-xl p-6 mb-4 flex items-center justify-between">
                                                     <div className="flex items-center gap-3 text-green-700">
                                                         <CheckCircle className="w-6 h-6" />
                                                         <div>
@@ -223,12 +223,33 @@ const ProfilePage = () => {
                                                             <p className="text-xs text-green-600">Your account is secured with a second layer of authentication.</p>
                                                         </div>
                                                     </div>
+                                                    <button
+                                                        onClick={async () => {
+                                                            if (!window.confirm("Are you sure you want to disable 2FA? Your account will be less secure.")) return;
+                                                            try {
+                                                                await authApi.disable2FA();
+                                                                toast.success("2FA disabled successfully");
+                                                                refreshUser();
+                                                            } catch (err) {
+                                                                toast.error("Failed to disable 2FA");
+                                                            }
+                                                        }}
+                                                        className="px-3 py-1.5 bg-white border border-red-200 text-red-600 rounded-lg text-xs font-bold hover:bg-red-50 transition-colors shadow-sm"
+                                                    >
+                                                        Disable
+                                                    </button>
                                                 </div>
                                             ) : (
-                                                <TwoFactorSetup onComplete={() => {
-                                                    toast.success("2FA enabled successfully!");
-                                                    refreshUser();
-                                                }} />
+                                                <TwoFactorSetup
+                                                    userEmail={user?.email || ''}
+                                                    onComplete={(codes) => {
+                                                        toast.success("2FA enabled successfully!");
+                                                        // TODO: Show recovery codes to user in a modal or alert
+                                                        alert(`Save these recovery codes: ${codes.join(', ')}`);
+                                                        refreshUser();
+                                                    }}
+                                                    onCancel={() => setActiveTab('general')}
+                                                />
                                             )}
                                         </div>
                                     ) : (

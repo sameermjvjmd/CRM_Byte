@@ -213,6 +213,14 @@ export const authApi = {
     },
 
     /**
+     * Disable 2FA
+     */
+    disable2FA: async (): Promise<{ success: boolean; message: string }> => {
+        const response = await api.post('/auth/2fa/disable');
+        return response.data;
+    },
+
+    /**
      * Validate 2FA during login
      */
     validate2FA: async (email: string, code: string, tempToken: string = ''): Promise<LoginResponse> => {

@@ -51,9 +51,12 @@ const LoginPage = () => {
             const result = await login({ email, password, rememberMe });
 
             if (!result.success && result.message === "2FA Required") {
-                setTwoFactorToken(result.twoFactorToken || null);
-                setShowTwoFactor(true);
-                setSuccess('Please enter your 2FA code.');
+                navigate('/login/verify-2fa', {
+                    state: {
+                        email,
+                        tempToken: result.twoFactorToken
+                    }
+                });
             } else if (result.success) {
                 navigate(from, { replace: true });
             } else {

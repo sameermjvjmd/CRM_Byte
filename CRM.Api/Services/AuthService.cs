@@ -60,7 +60,6 @@ namespace CRM.Api.Services
             var permissions = await GetUserPermissionsAsync(user.Id);
 
             // 2FA Check
-            /* 2FA Disabled for Testing
             if (user.TwoFactorEnabled)
             {
                 var preAuthToken = _jwtService.GeneratePreAuthToken(user);
@@ -71,7 +70,6 @@ namespace CRM.Api.Services
                     TwoFactorToken = preAuthToken
                 };
             }
-            */
 
             // Generate tokens
             var accessToken = _jwtService.GenerateAccessToken(user, roles, permissions);

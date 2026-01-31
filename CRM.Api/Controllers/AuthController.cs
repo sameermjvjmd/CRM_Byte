@@ -114,6 +114,20 @@ namespace CRM.Api.Controllers
             return NotFound();
         }
 
+        [HttpPost("2fa/disable")]
+        [Authorize]
+        public async Task<IActionResult> DisableTwoFactor([FromServices] IAuthService authService)
+        {
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out int userId)) 
+                return Unauthorized();
+
+            var success = await authService.DisableTwoFactorAsync(userId);
+            if (!success) return BadRequest(new { message = "Failed to disable 2FA or user not found" });
+
+            return Ok(new { message = "Two-factor authentication disabled successfully" });
+        }
+
         [HttpPost("2fa/validate")]
         public async Task<ActionResult<LoginResponse>> ValidateTwoFactor([FromBody] TwoFactorValidateRequest request, [FromServices] ITwoFactorService tfaService, [FromServices] ApplicationDbContext dbContext, [FromServices] IJwtService jwtService)
         {
