@@ -45,7 +45,7 @@ const QuickActionsWidget = () => {
     return (
         <>
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-indigo-50 to-purple-50">
+                <div className="px-4 md:px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-indigo-50 to-purple-50">
                     <div className="flex items-center justify-between">
                         <div>
                             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Quick Actions</h3>
@@ -55,8 +55,8 @@ const QuickActionsWidget = () => {
                     </div>
                 </div>
 
-                <div className="p-6">
-                    <div className="grid grid-cols-2 gap-3">
+                <div className="p-4 md:p-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {quickActions.map((action) => (
                             <button
                                 key={action.type}

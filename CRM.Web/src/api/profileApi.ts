@@ -23,6 +23,11 @@ export const profileApi = {
         return response.data;
     },
 
+    getLoginHistory: async () => {
+        const response = await api.get<any[]>('/profile/login-history');
+        return response.data;
+    },
+
     changePassword: async (data: ChangePasswordRequest): Promise<{ message: string }> => {
         const response = await api.put<{ message: string }>('/profile/password', data);
         return response.data;

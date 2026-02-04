@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/api';
 import type { Contact } from '../types/contact';
-import { MoreVertical, Mail, Building2, Filter, ChevronRight, Search, Plus, LayoutList, LayoutGrid, Columns, X, Phone } from 'lucide-react';
+import { MoreVertical, Mail, Building2, Filter, ChevronRight, Search, Plus, LayoutList, LayoutGrid, Columns, X, Phone, Upload } from 'lucide-react';
 import ContactDetailView from '../components/views/ContactDetailView';
 import CreateModal from '../components/CreateModal';
+import ImportWizard from '../components/common/ImportWizard';
 import BulkActionsToolbar from '../components/BulkActionsToolbar';
 import SavedViewsManager from '../components/SavedViewsManager';
 import type { SavedView } from '../components/SavedViewsManager';
@@ -28,6 +29,7 @@ const ContactsPage = () => {
     );
     const [activeContactId, setActiveContactId] = useState<number | null>(null);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [showBulkEmail, setShowBulkEmail] = useState(false);
     const [showMergeModal, setShowMergeModal] = useState(false);
 
@@ -314,6 +316,13 @@ const ContactsPage = () => {
                         onExportCsv={handleExportCsv}
                     />
                     <button
+                        onClick={() => setIsImportModalOpen(true)}
+                        className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors shadow-sm"
+                    >
+                        <Upload size={14} />
+                        IMPORT
+                    </button>
+                    <button
                         onClick={() => setIsCreateModalOpen(true)}
                         className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200">
                         <Plus size={16} />
@@ -355,7 +364,7 @@ const ContactsPage = () => {
             {/* Main Content Area */}
             {viewMode === 'list' ? (
                 <>
-                    <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+                    <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-x-auto">
                         <table className="w-full text-left border-collapse act-table">
                             <thead>
                                 <tr>
@@ -645,6 +654,17 @@ const ContactsPage = () => {
                 onSuccess={() => {
                     setSelectedIds(new Set());
                     fetchContacts();
+                }}
+            />
+
+            <ImportWizard
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                entityType="Contact"
+                onImportComplete={() => {
+                    fetchContacts();
+                    // Keep modal open to show results, or close? The wizard handles its own state for results.
+                    // The user will close it manually.
                 }}
             />
         </div>

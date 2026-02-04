@@ -77,20 +77,21 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
     return (
         <>
             {/* Mobile Backdrop */}
+            {/* z-40 to sit below sidebar (z-50) but above top nav (z-30 or similar) */}
             {isOpen && (
                 <div
-                    className="fixed inset-0 bg-black/50 z-40 md:hidden"
+                    className="fixed inset-0 bg-black/50 z-40 lg:hidden"
                     onClick={onClose}
                 />
             )}
 
             {/* Sidebar Container */}
             <div className={`
-                fixed inset-y-0 left-0 z-40 w-64 bg-[#2C3E50] text-white shadow-2xl transform transition-transform duration-300 ease-in-out md:translate-x-0 md:static md:h-screen md:flex md:flex-col overflow-y-auto custom-scrollbar
+                fixed inset-y-0 left-0 z-[60] w-64 bg-[#2C3E50] text-white shadow-2xl transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:h-screen lg:flex lg:flex-col overflow-y-auto custom-scrollbar
                 ${isOpen ? 'translate-x-0' : '-translate-x-full'}
             `}>
                 {/* Mobile Header */}
-                <div className="md:hidden flex items-center justify-between p-4 border-b border-[#34495E]">
+                <div className="lg:hidden flex items-center justify-between p-4 border-b border-[#34495E]">
                     <span className="font-black text-lg">MENU</span>
                     <button onClick={onClose} className="p-2 hover:bg-[#34495E] rounded-lg">
                         <X size={20} />

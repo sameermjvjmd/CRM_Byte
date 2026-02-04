@@ -29,7 +29,7 @@ const AuditLogDetailsModal: React.FC<AuditLogDetailsModalProps> = ({ log, onClos
         }
     };
 
-    const changesList = parseChanges(log.changes);
+    const changesList = parseChanges(log.changes || null);
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
@@ -72,7 +72,7 @@ const AuditLogDetailsModal: React.FC<AuditLogDetailsModalProps> = ({ log, onClos
                             </div>
                             <div>
                                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">Performed By</div>
-                                <div className="text-sm font-bold text-slate-700">{log.user?.fullName || 'System'}</div>
+                                <div className="text-sm font-bold text-slate-700">{log.userName || 'System'}</div>
                             </div>
                         </div>
                         <div className="flex items-center gap-3">

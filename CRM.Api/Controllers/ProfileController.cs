@@ -14,10 +14,12 @@ namespace CRM.Api.Controllers
     public class ProfileController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+        private readonly Services.IAuditService _auditService;
 
-        public ProfileController(ApplicationDbContext context)
+        public ProfileController(ApplicationDbContext context, Services.IAuditService auditService)
         {
             _context = context;
+            _auditService = auditService;
         }
 
         private int GetCurrentUserId()
@@ -89,6 +91,14 @@ namespace CRM.Api.Controllers
             await _context.SaveChangesAsync();
 
             return Ok(new { message = "Password changed successfully" });
+        }
+
+        [HttpGet("login-history")]
+        public async Task<ActionResult<List<Models.AuditLog>>> GetLoginHistory()
+        {
+            int userId = GetCurrentUserId();
+            var history = await _auditService.GetUserLoginHistoryAsync(userId, 20);
+            return Ok(history);
         }
     }
 }

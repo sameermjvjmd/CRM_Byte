@@ -112,7 +112,8 @@ const TopNavigation = ({ onToggleSidebar }: TopNavigationProps) => {
             <div className="flex items-center gap-3">
                 <button
                     onClick={onToggleSidebar}
-                    className="p-1 md:hidden hover:bg-[#2A4A6F] rounded text-indigo-200"
+                    className="p-1 lg:hidden hover:bg-[#2A4A6F] rounded text-indigo-200"
+                    aria-label="Toggle Mobile Menu"
                 >
                     <Menu size={24} />
                 </button>

@@ -6,10 +6,68 @@ import profileApi, { type UpdateProfileRequest, type ChangePasswordRequest } fro
 import authApi from '../api/authApi';
 import { TwoFactorSetup } from '../components/auth/TwoFactorSetup';
 
+const LoginHistory = () => {
+    const [history, setHistory] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchHistory = async () => {
+            try {
+                const data = await profileApi.getLoginHistory();
+                setHistory(data);
+            } catch (err) {
+                console.error("Failed to fetch login history", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchHistory();
+    }, []);
+
+    if (loading) return <div className="text-sm text-slate-500">Loading history...</div>;
+
+    if (history.length === 0) return <div className="text-sm text-slate-400 italic">No recent login history found.</div>;
+
+    return (
+        <div className="overflow-hidden bg-white border border-slate-200 rounded-lg">
+            <table className="min-w-full divide-y divide-slate-200">
+                <thead className="bg-slate-50">
+                    <tr>
+                        <th className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Date & Time</th>
+                        <th className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">IP Address</th>
+                        <th className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                    </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-slate-200">
+                    {history.map((log) => (
+                        <tr key={log.id}>
+                            <td className="px-4 py-3 whitespace-nowrap text-sm text-slate-700">
+                                {new Date(log.timestamp).toLocaleString()}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-sm font-mono text-slate-600">
+                                {log.ipAddress || 'Unknown'}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                                <span className="px-2 py-1 inline-flex text-xs leading-5 font-bold rounded-full bg-green-100 text-green-800">
+                                    Success
+                                </span>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
 const ProfilePage = () => {
-    const { user, refreshUser } = useAuth(); // Assuming refreshUser exists, if not I'll just rely on state or reload
+    const { user, refreshUser } = useAuth();
     const [activeTab, setActiveTab] = useState<'general' | 'security'>('general');
     const [loading, setLoading] = useState(false);
+
+    // Recovery Codes State
+    const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+    const [showRecoveryCodes, setShowRecoveryCodes] = useState(false);
 
     // Form States
     const [formData, setFormData] = useState<UpdateProfileRequest>({
@@ -33,7 +91,7 @@ const ProfilePage = () => {
             setFormData({
                 fullName: data.fullName,
                 jobTitle: data.jobTitle || '',
-                phone: '' // Phone might not be in UserDto yet
+                phone: ''
             });
         } catch (error) {
             console.error(error);
@@ -47,7 +105,6 @@ const ProfilePage = () => {
         try {
             await profileApi.updateProfile(formData);
             toast.success("Profile updated!");
-            // refreshUser(); // If implemented
         } catch (error) {
             toast.error("Failed to update profile");
         } finally {
@@ -245,8 +302,8 @@ const ProfilePage = () => {
                                                     userEmail={user?.email || ''}
                                                     onComplete={(codes) => {
                                                         toast.success("2FA enabled successfully!");
-                                                        // TODO: Show recovery codes to user in a modal or alert
-                                                        alert(`Save these recovery codes: ${codes.join(', ')}`);
+                                                        setRecoveryCodes(codes);
+                                                        setShowRecoveryCodes(true);
                                                         refreshUser();
                                                     }}
                                                     onCancel={() => setActiveTab('general')}
@@ -259,11 +316,51 @@ const ProfilePage = () => {
                                         </div>
                                     )}
                                 </div>
+
+                                <div className="pt-8 border-t border-slate-100">
+                                    <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                                        <Shield size={20} className="text-indigo-600" />
+                                        Recent Login Activity
+                                    </h2>
+                                    <LoginHistory />
+                                </div>
                             </div>
                         )}
                     </div>
                 </div>
             </div>
+
+            {/* Recovery Codes Modal */}
+            {showRecoveryCodes && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md animate-in fade-in zoom-in duration-200 p-6">
+                        <div className="text-center mb-6">
+                            <div className="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <CheckCircle size={24} />
+                            </div>
+                            <h3 className="text-xl font-black text-slate-900">2FA Enabled Successfully!</h3>
+                            <p className="text-sm text-slate-500 mt-2">
+                                Please save these backup codes in a safe place. You can use them to log in if you lose access to your authenticator app.
+                            </p>
+                        </div>
+
+                        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-6 grid grid-cols-2 gap-2 text-center">
+                            {recoveryCodes.map((code, index) => (
+                                <div key={index} className="font-mono text-sm font-bold text-slate-700 tracking-wider">
+                                    {code}
+                                </div>
+                            ))}
+                        </div>
+
+                        <button
+                            onClick={() => setShowRecoveryCodes(false)}
+                            className="w-full py-2.5 bg-indigo-600 text-white rounded-lg font-bold text-sm hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-200"
+                        >
+                            I have saved these codes
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

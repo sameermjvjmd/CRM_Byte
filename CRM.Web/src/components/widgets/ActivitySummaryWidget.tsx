@@ -73,12 +73,12 @@ const ActivitySummaryWidget = () => {
 
     return (
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-blue-50 to-indigo-50">
+            <div className="px-4 md:px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-blue-50 to-indigo-50">
                 <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Activity Overview</h3>
                 <p className="text-xs text-slate-500 mt-0.5">Your activity summary</p>
             </div>
 
-            <div className="p-6 space-y-3">
+            <div className="p-4 md:p-6 space-y-3">
                 {statItems.map((item) => (
                     <div key={item.label} className={`${item.bgColor} rounded-lg p-4 flex items-center justify-between`}>
                         <div className="flex items-center gap-3">

@@ -36,12 +36,16 @@ namespace CRM.Api.Controllers
         {
             var response = await _authService.LoginAsync(request);
             
+            // Debug Log
+            Console.WriteLine($"[Login Attempt] Email: {request.Email}, Success: {response.Success}, Message: {response.Message}");
+            
             // If User has 2FA enabled, the service might return a special response or we handle it here
             // Note: The AuthService needs to support returning a "2FA Required" state. 
             // For now, we assume the AuthService handles the initial check and returns a partial success or specific status.
             
             if (!response.Success)
             {
+                Console.WriteLine($"[Login Failed] Reason: {response.Message}");
                 if (response.Message == "2FA Required") 
                 {
                     // Return 200 OK but with 2FA flag so frontend knows to prompt
@@ -54,7 +58,8 @@ namespace CRM.Api.Controllers
             // Log login
             if (response.Success)
             {
-                 await _auditService.LogActionAsync(response.User.Id, "Login", "User", response.User.Id.ToString(), new { IP = HttpContext.Connection.RemoteIpAddress?.ToString() });
+                 var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+                 await _auditService.LogActionAsync(response.User.Id, "Login", "User", response.User.Id.ToString(), null, ip);
             }
 
             return Ok(response);
@@ -257,7 +262,8 @@ namespace CRM.Api.Controllers
             var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (int.TryParse(userIdStr, out int userId))
             {
-                 await _auditService.LogActionAsync(userId, "Logout", "User", userIdStr, null);
+                 var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+                 await _auditService.LogActionAsync(userId, "Logout", "User", userIdStr, null, ip);
             }
 
             return Ok(new { message = "Logged out successfully" });

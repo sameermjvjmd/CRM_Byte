@@ -29,6 +29,7 @@ namespace CRM.Api.Middleware
             "api",
             "app",
             "admin",
+            "crm",
             "localhost",
             "127.0.0.1"
         };
@@ -41,6 +42,13 @@ namespace CRM.Api.Middleware
 
         public async Task InvokeAsync(HttpContext context, ITenantContext tenantContext, ITenantService tenantService)
         {
+            // Skip tenant resolution for OPTIONS requests (CORS preflight)
+            if (context.Request.Method == "OPTIONS")
+            {
+                await _next(context);
+                return;
+            }
+
             var path = context.Request.Path.Value ?? "";
             
             // Skip tenant resolution for excluded paths
@@ -64,11 +72,11 @@ namespace CRM.Api.Middleware
                     !string.IsNullOrWhiteSpace(tenantHeader.ToString()))
                 {
                     subdomain = tenantHeader.ToString().Trim();
-                    _logger.LogDebug("Using tenant from X-Tenant header: {Subdomain}", subdomain);
+                    _logger.LogInformation("Reserved subdomain '{ReservedSubdomain}' with X-Tenant header: {Subdomain}", subdomain, tenantHeader);
                 }
                 else
                 {
-                    _logger.LogDebug("Using default database (no tenant subdomain or header)");
+                    _logger.LogInformation("Using default database for reserved/empty subdomain: '{Subdomain}' (Host: {Host})", subdomain ?? "null", host);
                     await _next(context);
                     return;
                 }

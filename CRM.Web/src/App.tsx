@@ -57,7 +57,8 @@ import TicketDetailPage from './pages/TicketDetailPage';
 import HelpdeskAnalyticsPage from './pages/HelpdeskAnalyticsPage';
 import CustomFieldsPage from './pages/CustomFieldsPage';
 import LandingPageBuilder from './components/marketing/LandingPageBuilder';
-import QuoteTemplatesPage from './pages/admin/QuoteTemplatesPage';
+import QuoteTemplatesPage from './pages/settings/QuoteTemplatesPage';
+
 import PublicLandingPage from './pages/PublicLandingPage';
 import KnowledgeBasePage from './pages/KnowledgeBasePage';
 import ArticleEditorPage from './pages/ArticleEditorPage';
@@ -208,11 +209,7 @@ const AppContent = () => {
                                 </ProtectedRoute>
                             } />
 
-                            <Route path="/admin/quote-templates" element={
-                                <ProtectedRoute>
-                                    <QuoteTemplatesPage />
-                                </ProtectedRoute>
-                            } />
+
 
                             {/* Knowledge Base */}
                             <Route path="/knowledge-base" element={

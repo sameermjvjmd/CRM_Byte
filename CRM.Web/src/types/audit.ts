@@ -1,13 +1,18 @@
-import type { UserDto } from './auth';
-
 export interface AuditLog {
     id: number;
-    userId: number;
+    userId?: number;
+    userName?: string;
     action: string;
     entityName: string;
-    entityId: string;
-    changes: string | null;
+    entityId?: string;
+    changes?: string; // JSON string
     timestamp: string;
-    ipAddress: string | null;
-    user?: UserDto;
+    ipAddress?: string;
+}
+
+export interface AuditLogResponse {
+    items: AuditLog[];
+    totalCount: number;
+    page: number;
+    pageSize: number;
 }

@@ -7,7 +7,7 @@ namespace CRM.Api.Data
     {
         public static void Initialize(ApplicationDbContext context)
         {
-            context.Database.EnsureCreated();
+            context.Database.Migrate();
 
             // Check for Address1 column and add if missing
             try 
@@ -207,6 +207,13 @@ namespace CRM.Api.Data
                                     VALUES (@NewUserId, @AdminRoleId, GETUTCDATE());
                                 END
                             END
+                        END
+                        ELSE
+                        BEGIN
+                             -- Ensure Admin 2FA is disabled for development convenience
+                             UPDATE [dbo].[TenantUsers] 
+                             SET TwoFactorEnabled = 0 
+                             WHERE Email = 'admin@demo.com';
                         END
                     END
 

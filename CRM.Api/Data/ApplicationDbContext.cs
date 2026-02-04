@@ -128,6 +128,9 @@ namespace CRM.Api.Data
         {
             base.OnModelCreating(modelBuilder);
 
+            // Ignore ghost entity that causes migration errors
+            modelBuilder.Ignore("StockDetails");
+
             // ========== RELATIONSHIP CONFIGURATIONS ==========
             
             // Configure Contact-Group many-to-many relationship explicitly
@@ -338,7 +341,7 @@ namespace CRM.Api.Data
                 .HasForeignKey(rt => rt.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // TenantUser
+            // TenantUser mapping
             modelBuilder.Entity<TenantUser>()
                 .HasIndex(u => u.Email).IsUnique();
 
@@ -470,6 +473,48 @@ namespace CRM.Api.Data
                 new UserRole { UserId = 1, RoleId = 1, AssignedAt = new DateTime(2026, 1, 1) }
             );
 
+
+            // ========== COLUMN TYPES CONFIGURATIONS ==========
+            modelBuilder.Entity<ContactAddress>(entity =>
+            {
+                entity.Property(e => e.Latitude).HasPrecision(18, 10);
+                entity.Property(e => e.Longitude).HasPrecision(18, 10);
+            });
+
+            modelBuilder.Entity<CustomFieldValue>(entity =>
+            {
+                entity.Property(e => e.ValueNum).HasPrecision(18, 4);
+            });
+
+            // New Custom Fields System Precision
+            modelBuilder.Entity<NewFields.CustomFieldValue>(entity =>
+            {
+                entity.Property(e => e.NumberValue).HasPrecision(18, 4);
+            });
+
+            // Quotes and products precision
+            modelBuilder.Entity<Quote>(entity =>
+            {
+                entity.Property(e => e.Subtotal).HasPrecision(18, 2);
+                entity.Property(e => e.DiscountPercent).HasPrecision(5, 2);
+                entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
+                entity.Property(e => e.TaxAmount).HasPrecision(18, 2);
+                entity.Property(e => e.ShippingAmount).HasPrecision(18, 2);
+                entity.Property(e => e.Total).HasPrecision(18, 2);
+            });
+
+            modelBuilder.Entity<QuoteLineItem>(entity =>
+            {
+                entity.Property(e => e.Quantity).HasPrecision(18, 4);
+                entity.Property(e => e.UnitPrice).HasPrecision(18, 2);
+                entity.Property(e => e.Cost).HasPrecision(18, 2);
+                entity.Property(e => e.DiscountPercent).HasPrecision(5, 2);
+                entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
+                entity.Property(e => e.TaxRate).HasPrecision(5, 2);
+                entity.Property(e => e.TaxAmount).HasPrecision(18, 2);
+                entity.Property(e => e.LineTotal).HasPrecision(18, 2);
+                entity.Property(e => e.LineTotalWithTax).HasPrecision(18, 2);
+            });
         }
     }
 }

@@ -57,7 +57,7 @@ const AuditLogsPage = () => {
     };
 
     const filteredLogs = logs.filter(log =>
-        log.user?.fullName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (log.userName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
         log.entityName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         log.action.toLowerCase().includes(searchQuery.toLowerCase())
     );
@@ -162,11 +162,11 @@ const AuditLogsPage = () => {
                                             <td className="px-6 py-4 align-top">
                                                 <div className="flex items-center gap-3">
                                                     <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 text-[10px] font-black">
-                                                        {log.user?.fullName ? log.user.fullName[0] : 'S'}
+                                                        {log.userName ? log.userName[0] : 'S'}
                                                     </div>
                                                     <div>
                                                         <div className="text-xs font-bold text-slate-700">
-                                                            {log.user?.fullName || 'System User'}
+                                                            {log.userName || 'System User'}
                                                         </div>
                                                         <div className="text-[9px] text-slate-400">ID: {log.userId}</div>
                                                     </div>

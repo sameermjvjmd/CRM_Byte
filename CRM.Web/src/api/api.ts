@@ -22,7 +22,7 @@ const getTenant = (): string | null => {
     // Or: byte.bytesymphony.in (3 parts where first is tenant)
     if (parts.length >= 3) {
         const firstPart = parts[0].toLowerCase();
-        // Skip reserved subdomains
+        // Skip reserved subdomains (these should use default database)
         const reserved = ['www', 'app', 'api', 'admin', 'crm', 'mail', 'ftp'];
         if (!reserved.includes(firstPart)) {
             return firstPart;
@@ -42,7 +42,7 @@ const getApiBaseUrl = (): string => {
     }
 
     // Production
-    return 'https://api.bytesymphony.in/api';
+    return 'https://api.relavocrm.com/api';
 };
 
 const api = axios.create({

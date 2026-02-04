@@ -7,9 +7,10 @@ namespace CRM.Api.Services
 {
     public interface IAuditService
     {
-        Task LogActionAsync(int? userId, string action, string entity, string entityId, object changes);
+        Task LogActionAsync(int? userId, string action, string entity, string entityId, object changes, string? ipAddress = null);
         Task<List<AuditLog>> GetLogsAsync(int page = 1, int pageSize = 50);
         Task<List<AuditLog>> GetLogsByEntityAsync(string entityName, string entityId);
+        Task<List<AuditLog>> GetUserLoginHistoryAsync(int userId, int limit = 10);
     }
 
     public class AuditService : IAuditService
@@ -21,7 +22,7 @@ namespace CRM.Api.Services
             _context = context;
         }
 
-        public async Task LogActionAsync(int? userId, string action, string entity, string entityId, object changes)
+        public async Task LogActionAsync(int? userId, string action, string entity, string entityId, object changes, string? ipAddress = null)
         {
             try
             {
@@ -32,13 +33,14 @@ namespace CRM.Api.Services
                     EntityName = entity,
                     EntityId = entityId,
                     Changes = changes != null ? JsonSerializer.Serialize(changes) : null,
-                    Timestamp = DateTime.UtcNow
+                    Timestamp = DateTime.UtcNow,
+                    IpAddress = ipAddress
                 };
 
                 // Capture username if user is logged in
                 if (userId.HasValue)
                 {
-                    var user = await _context.Users.FindAsync(userId);
+                    var user = await _context.TenantUsers.FindAsync(userId);
                     if (user != null)
                     {
                         log.UserName = user.FullName;
@@ -70,6 +72,15 @@ namespace CRM.Api.Services
             return await _context.AuditLogs
                 .Where(l => l.EntityName == entityName && l.EntityId == entityId)
                 .OrderByDescending(l => l.Timestamp)
+                .ToListAsync();
+        }
+
+        public async Task<List<AuditLog>> GetUserLoginHistoryAsync(int userId, int limit = 10)
+        {
+            return await _context.AuditLogs
+                .Where(l => l.UserId == userId && l.Action == "Login")
+                .OrderByDescending(l => l.Timestamp)
+                .Take(limit)
                 .ToListAsync();
         }
     }
