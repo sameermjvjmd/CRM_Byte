@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { User, Shield, Key, Save, AlertCircle, CheckCircle } from 'lucide-react';
+import { User, Shield, Key, Save, AlertCircle, CheckCircle, LayoutGrid, Plug, Cloud } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import profileApi, { type UpdateProfileRequest, type ChangePasswordRequest } from '../api/profileApi';
+import integrationsApi, { type O365ConnectionStatus } from '../api/integrationsApi';
 import authApi from '../api/authApi';
 import { TwoFactorSetup } from '../components/auth/TwoFactorSetup';
 
@@ -60,9 +61,124 @@ const LoginHistory = () => {
     );
 };
 
+const ConnectedApps = () => {
+    const [status, setStatus] = useState<O365ConnectionStatus | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [connecting, setConnecting] = useState(false);
+
+    useEffect(() => {
+        checkStatus();
+    }, []);
+
+    const checkStatus = async () => {
+        try {
+            const data = await integrationsApi.getStatus();
+            setStatus(data);
+        } catch (err) {
+            console.error("Failed to check O365 status", err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleConnect = async () => {
+        setConnecting(true);
+        try {
+            const url = await integrationsApi.getAuthUrl();
+            window.location.href = url;
+        } catch (err) {
+            toast.error("Failed to start connection process");
+            setConnecting(false);
+        }
+    };
+
+    const handleDisconnect = async () => {
+        if (!window.confirm("Are you sure you want to disconnect? Emails and Contacts will stop syncing.")) return;
+
+        try {
+            await integrationsApi.disconnect();
+            toast.success("Disconnected from Office 365");
+            await checkStatus();
+        } catch (err) {
+            toast.error("Failed to disconnect");
+        }
+    };
+
+    if (loading) return <div className="text-sm text-slate-500">Checking connections...</div>;
+
+    return (
+        <div className="space-y-6">
+            <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                <LayoutGrid size={20} className="text-indigo-600" />
+                Connected Applications
+            </h2>
+
+            {/* Office 365 Card */}
+            <div className="border border-slate-200 rounded-xl p-6 bg-white hover:shadow-md transition-shadow">
+                <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 bg-[#F25022] rounded-lg text-white flex items-center justify-center font-bold text-xl">
+                            <Cloud size={24} />
+                        </div>
+                        <div>
+                            <h3 className="font-bold text-slate-900 text-lg">Microsoft Office 365</h3>
+                            <p className="text-sm text-slate-500">Sync emails, contacts, and calendar events.</p>
+                        </div>
+                    </div>
+
+                    {status?.isConnected ? (
+                        <div className="flex flex-col items-end gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-200">
+                                <CheckCircle size={12} />
+                                Connected
+                            </span>
+                        </div>
+                    ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200">
+                            <Plug size={12} />
+                            Not Connected
+                        </span>
+                    )}
+                </div>
+
+                <div className="mt-6 pt-6 border-t border-slate-100 flex items-center justify-between">
+                    <div className="text-sm">
+                        {status?.isConnected ? (
+                            <div className="text-slate-600">
+                                Connected as <span className="font-bold text-slate-900">{status.email}</span>
+                            </div>
+                        ) : (
+                            <div className="text-slate-500">
+                                Connect your work account to enable synchronization.
+                            </div>
+                        )}
+                    </div>
+
+                    {status?.isConnected ? (
+                        <button
+                            onClick={handleDisconnect}
+                            className="px-4 py-2 border border-red-200 text-red-600 rounded-lg text-sm font-bold hover:bg-red-50 transition-colors"
+                        >
+                            Disconnect
+                        </button>
+                    ) : (
+                        <button
+                            onClick={handleConnect}
+                            disabled={connecting}
+                            className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-bold hover:bg-slate-800 transition-colors shadow-lg shadow-slate-200 disabled:opacity-50"
+                        >
+                            {connecting ? 'Connecting...' : 'Connect Office 365'}
+                        </button>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const ProfilePage = () => {
     const { user, refreshUser } = useAuth();
-    const [activeTab, setActiveTab] = useState<'general' | 'security'>('general');
+    const [activeTab, setActiveTab] = useState<'general' | 'security' | 'integrations'>('general');
     const [loading, setLoading] = useState(false);
 
     // Recovery Codes State
@@ -163,6 +279,13 @@ const ProfilePage = () => {
                                 <Shield size={18} />
                                 Security
                             </button>
+                            <button
+                                onClick={() => setActiveTab('integrations')}
+                                className={`w-full flex items-center gap-3 px-4 py-2 text-sm font-bold rounded-lg transition-colors ${activeTab === 'integrations' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'}`}
+                            >
+                                <LayoutGrid size={18} />
+                                Connected Apps
+                            </button>
                         </nav>
                     </div>
 
@@ -215,7 +338,7 @@ const ProfilePage = () => {
                                     </button>
                                 </div>
                             </form>
-                        ) : (
+                        ) : activeTab === 'security' ? (
                             <div className="space-y-8">
                                 <form onSubmit={handleChangePassword} className="space-y-6 max-w-lg">
                                     <div>
@@ -325,6 +448,8 @@ const ProfilePage = () => {
                                     <LoginHistory />
                                 </div>
                             </div>
+                        ) : (
+                            <ConnectedApps />
                         )}
                     </div>
                 </div>

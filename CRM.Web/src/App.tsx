@@ -48,6 +48,7 @@ import EmailTemplatesPage from './pages/EmailTemplatesPage';
 import EmailSignaturesPage from './pages/EmailSignaturesPage';
 import SentEmailsPage from './pages/SentEmailsPage';
 import EmailSettingsPage from './pages/settings/EmailSettingsPage';
+import IntegrationsSettingsPage from './pages/settings/IntegrationsSettingsPage';
 import ProductsPage from './pages/ProductsPage';
 import QuotesPage from './pages/QuotesPage';
 import QuoteDetailPage from './pages/QuoteDetailPage';
@@ -265,6 +266,12 @@ const AppContent = () => {
                             <Route path="/settings/email" element={
                                 <ProtectedRoute requiredRole="Admin">
                                     <EmailSettingsPage />
+                                </ProtectedRoute>
+                            } />
+
+                            <Route path="/settings/integrations" element={
+                                <ProtectedRoute requiredRole="Admin">
+                                    <IntegrationsSettingsPage />
                                 </ProtectedRoute>
                             } />
 

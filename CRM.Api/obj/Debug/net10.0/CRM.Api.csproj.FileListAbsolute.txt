@@ -303,3 +303,14 @@ d:\Project(s)\CRM_ACT\CRM.Api\obj\Debug\net10.0\refint\CRM.Api.dll
 d:\Project(s)\CRM_ACT\CRM.Api\obj\Debug\net10.0\CRM.Api.pdb
 d:\Project(s)\CRM_ACT\CRM.Api\obj\Debug\net10.0\CRM.Api.genruntimeconfig.cache
 d:\Project(s)\CRM_ACT\CRM.Api\obj\Debug\net10.0\ref\CRM.Api.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Microsoft.Graph.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Microsoft.Graph.Core.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Microsoft.IdentityModel.Validators.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Microsoft.Kiota.Abstractions.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Microsoft.Kiota.Authentication.Azure.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Microsoft.Kiota.Http.HttpClientLibrary.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Microsoft.Kiota.Serialization.Form.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Microsoft.Kiota.Serialization.Json.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Microsoft.Kiota.Serialization.Multipart.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Microsoft.Kiota.Serialization.Text.dll
+D:\Project(s)\CRM_ACT\CRM.Api\bin\Debug\net10.0\Std.UriTemplate.dll

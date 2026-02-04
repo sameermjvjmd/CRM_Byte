@@ -56,6 +56,10 @@ builder.Services.AddScoped<ITenantDbContextFactory, TenantDbContextFactory>();
 
 // Auth Services
 builder.Services.AddScoped<IJwtService, JwtService>();
+// O365 Integration
+builder.Services.AddScoped<CRM.Api.Services.Integrations.IO365Service, CRM.Api.Services.Integrations.O365Service>();
+
+// Existing Services
 builder.Services.AddScoped<IAuthService, AuthService>();
 // Data Quality
 // Data Quality

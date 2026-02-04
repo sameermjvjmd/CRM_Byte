@@ -15,6 +15,9 @@ namespace CRM.Api.Data
         {
         }
 
+        public DbSet<Models.Integrations.TenantIntegrationSettings> TenantIntegrationSettings { get; set; }
+        public DbSet<Models.Integrations.UserIntegration> UserIntegrations { get; set; }
+
         public DbSet<Article> Articles { get; set; }
 
         public DbSet<Contact> Contacts { get; set; }

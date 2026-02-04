@@ -66,6 +66,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
         { path: '/custom-tables', icon: Table, label: 'Custom Tables' },
         { path: '/admin/custom-fields', icon: Layout, label: 'Custom Fields' },
         { path: '/admin/quote-templates', icon: FileText, label: 'Quote Templates' },
+        { path: '/settings/integrations', icon: Cloud, label: 'Integrations' },
         { path: '/accounting', icon: Calculator, label: 'Accounting' },
         { path: '/admin/audit-logs', icon: History, label: 'Audit Logs' },
     ];
