@@ -1,0 +1,8 @@
+__EFMigrationsHistory                                                                                                           
+AuditLogs                                                                                                                       
+CustomEntities                                                                                                                  
+CustomTableFields                                                                                                               
+CustomTableRecords                                                                                                              
+QuoteTemplates                                                                                                                  
+WebhookLogs                                                                                                                     
+Webhooks                                                                                                                        

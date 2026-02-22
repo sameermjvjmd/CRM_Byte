@@ -17,9 +17,9 @@
   --sidebar-width: 260px;
   --top-nav-height: 48px;
   --action-bar-height: 52px;
-  --act-blue: #003B6F;
+  --relavo-blue: #003B6F;
   --nexus-primary: #6366F1;
-  --act-primary-btn: #005CAB;
+  --relavo-primary-btn: #005CAB;
 }
 
 body {
@@ -48,11 +48,11 @@ body {
   @apply bg-slate-200 rounded-full hover:bg-slate-300 transition-colors;
 }
 
-/* Act! Specific Table look */
-.act-table thead th {
+/* CRM Specific Table look */
+.crm-table thead th {
   @apply bg-[#F1F5F9] text-[#64748B] text-[11px] font-bold uppercase tracking-wider py-3 px-4 border-b border-slate-200;
 }
 
-.act-table tbody td {
+.crm-table tbody td {
   @apply py-3 px-4 text-sm text-slate-700 border-b border-slate-100;
 }

@@ -6,6 +6,7 @@ import ActivitySummaryWidget from '../components/widgets/ActivitySummaryWidget';
 import RecentContactsWidget from '../components/widgets/RecentContactsWidget';
 import UpcomingActivitiesWidget from '../components/widgets/UpcomingActivitiesWidget';
 import QuickActionsWidget from '../components/widgets/QuickActionsWidget';
+import OverdueNextStepsWidget from '../components/widgets/OverdueNextStepsWidget';
 
 const DashboardPage = () => {
     const [stats, setStats] = useState<any>(null);
@@ -28,14 +29,14 @@ const DashboardPage = () => {
     if (loading) return <div className="p-8 animate-pulse text-slate-400">Loading insights...</div>;
 
     return (
-        <div className="p-8 space-y-8 bg-slate-50 min-h-screen">
+        <div className="p-4 md:p-8 space-y-6 md:space-y-8 bg-slate-50 min-h-screen">
             <header>
                 <h1 className="text-3xl font-bold text-slate-900">Welcome Back!</h1>
                 <p className="text-slate-500 text-sm mt-1">Here's what's happening with your CRM today.</p>
             </header>
 
             {/* Quick Stats - Top Row */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
                 <StatCard
                     icon={<Users className="text-blue-500" />}
                     label="Total Contacts"
@@ -62,10 +63,11 @@ const DashboardPage = () => {
                 />
             </div>
 
-            {/* Main Widget Grid - 3 Columns */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Main Widget Grid - 3 Columns on Desktop, 1 on Mobile */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
                 {/* Column 1 */}
                 <div className="space-y-6">
+                    <OverdueNextStepsWidget />
                     <ActivitySummaryWidget />
                     <QuickActionsWidget />
                 </div>

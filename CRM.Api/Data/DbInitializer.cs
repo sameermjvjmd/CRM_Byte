@@ -7,7 +7,7 @@ namespace CRM.Api.Data
     {
         public static void Initialize(ApplicationDbContext context)
         {
-            context.Database.EnsureCreated();
+            context.Database.Migrate();
 
             // Check for Address1 column and add if missing
             try 
@@ -158,12 +158,144 @@ namespace CRM.Api.Data
                         );
                     END
 
-                    IF NOT EXISTS(SELECT * FROM sys.columns WHERE Name = N'Stage' AND Object_ID = Object_ID(N'Opportunities'))
+                         IF NOT EXISTS(SELECT * FROM sys.columns WHERE Name = N'Stage' AND Object_ID = Object_ID(N'Opportunities'))
                     BEGIN
-                         -- Assuming Opportunities table exists, if not EnsureCreated handles it.
-                         -- If Stage was added or modified.
-                         -- Just in case.
                          SELECT 1; 
+                    END
+
+                    -- MANUAL SEEDING FOR EXISTING DATABASES
+                    -- 1. Ensure Roles Exist
+                    IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Roles]') AND type in (N'U'))
+                    BEGIN
+                        IF NOT EXISTS (SELECT * FROM [dbo].[Roles] WHERE Name = 'Admin')
+                        BEGIN
+                             SET IDENTITY_INSERT [dbo].[Roles] ON;
+                             INSERT INTO [dbo].[Roles] (Id, Name, Description, IsSystemRole, CreatedAt)
+                             VALUES (1, 'Admin', 'Full system access', 1, GETUTCDATE());
+                             INSERT INTO [dbo].[Roles] (Id, Name, Description, IsSystemRole, CreatedAt)
+                             VALUES (2, 'Manager', 'Can manage users', 1, GETUTCDATE());
+                             INSERT INTO [dbo].[Roles] (Id, Name, Description, IsSystemRole, CreatedAt)
+                             VALUES (3, 'User', 'Standard user', 1, GETUTCDATE());
+                             SET IDENTITY_INSERT [dbo].[Roles] OFF;
+                        END
+                    END
+
+                    -- 2. Ensure Admin User Exists
+                    IF EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[TenantUsers]') AND type in (N'U'))
+                    BEGIN
+                        -- Rename old admin if exists
+                        IF EXISTS (SELECT * FROM [dbo].[TenantUsers] WHERE Email = 'admin@demo.com')
+                        BEGIN
+                             UPDATE [dbo].[TenantUsers] 
+                             SET Email = 'admin@crm.com', 
+                                 FullName = 'Relavo Admin',
+                                 FirstName = 'Relavo'
+                             WHERE Email = 'admin@demo.com';
+                        END
+
+                        IF NOT EXISTS (SELECT * FROM [dbo].[TenantUsers] WHERE Email = 'admin@crm.com')
+                        BEGIN
+                            INSERT INTO [dbo].[TenantUsers] (
+                                [Email], [PasswordHash], [FullName], [FirstName], [LastName], 
+                                [IsActive], [EmailVerified], [CreatedAt]
+                            ) VALUES (
+                                'admin@crm.com', 
+                                '$2a$11$IqRyDcSNn4hSgaU.m7o9pOQEemsPbwrhvADU7RJF68xvdvUksNBJW', 
+                                'Relavo Admin', 'Relavo', 'Admin', 
+                                1, 1, GETUTCDATE()
+                            );
+                            
+                            DECLARE @NewUserId INT = (SELECT Id FROM [dbo].[TenantUsers] WHERE Email = 'admin@crm.com');
+                            
+                            -- Assign Admin Role
+                            IF EXISTS (SELECT * FROM [dbo].[Roles] WHERE Name = 'Admin')
+                            BEGIN
+                                DECLARE @AdminRoleId INT = (SELECT Id FROM [dbo].[Roles] WHERE Name = 'Admin');
+                                IF NOT EXISTS (SELECT * FROM [dbo].[UserRoles] WHERE UserId = @NewUserId AND RoleId = @AdminRoleId)
+                                BEGIN
+                                    INSERT INTO [dbo].[UserRoles] ([UserId], [RoleId], [AssignedAt])
+                                    VALUES (@NewUserId, @AdminRoleId, GETUTCDATE());
+                                END
+                            END
+                        END
+                        ELSE
+                        BEGIN
+                             -- Ensure Admin 2FA is disabled for development convenience
+                             UPDATE [dbo].[TenantUsers] 
+                             SET TwoFactorEnabled = 0 
+                             WHERE Email = 'admin@crm.com';
+
+                             -- Also ensure Admin Role is assigned if missing
+                             DECLARE @ExistingUserId INT = (SELECT Id FROM [dbo].[TenantUsers] WHERE Email = 'admin@crm.com');
+                             IF EXISTS (SELECT * FROM [dbo].[Roles] WHERE Name = 'Admin')
+                             BEGIN
+                                 DECLARE @ExistingAdminRoleId INT = (SELECT Id FROM [dbo].[Roles] WHERE Name = 'Admin');
+                                 IF NOT EXISTS (SELECT * FROM [dbo].[UserRoles] WHERE UserId = @ExistingUserId AND RoleId = @ExistingAdminRoleId)
+                                 BEGIN
+                                     INSERT INTO [dbo].[UserRoles] ([UserId], [RoleId], [AssignedAt])
+                                     VALUES (@ExistingUserId, @ExistingAdminRoleId, GETUTCDATE());
+                                 END
+                             END
+                        END
+                    END
+
+                    -- Helpdesk Module
+                    IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Tickets]') AND type in (N'U'))
+                    BEGIN
+                        CREATE TABLE [dbo].[Tickets] (
+                            [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                            [Subject] NVARCHAR(200) NOT NULL,
+                            [Description] NVARCHAR(MAX) NULL,
+                            [Status] NVARCHAR(50) NOT NULL DEFAULT 'Open',
+                            [Priority] NVARCHAR(50) NOT NULL DEFAULT 'Medium',
+                            [ContactId] INT NULL,
+                            [AssignedToUserId] INT NULL,
+                            [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                            [UpdatedAt] DATETIME2 NULL,
+                            [ResolvedAt] DATETIME2 NULL,
+                            [ClosedAt] DATETIME2 NULL,
+                            CONSTRAINT FK_Tickets_Contacts FOREIGN KEY (ContactId) REFERENCES Contacts(Id),
+                            CONSTRAINT FK_Tickets_Users FOREIGN KEY (AssignedToUserId) REFERENCES TenantUsers(Id)
+                        );
+                    END
+                    ELSE
+                    BEGIN
+                        -- Ensure analytic columns exist in existing table
+                        IF NOT EXISTS(SELECT * FROM sys.columns WHERE Name = N'ResolvedAt' AND Object_ID = Object_ID(N'Tickets'))
+                            ALTER TABLE [Tickets] ADD [ResolvedAt] DATETIME2 NULL;
+                        IF NOT EXISTS(SELECT * FROM sys.columns WHERE Name = N'ClosedAt' AND Object_ID = Object_ID(N'Tickets'))
+                            ALTER TABLE [Tickets] ADD [ClosedAt] DATETIME2 NULL;
+                    END
+
+                    IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[TicketComments]') AND type in (N'U'))
+                    BEGIN
+                        CREATE TABLE [dbo].[TicketComments] (
+                            [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                            [TicketId] INT NOT NULL,
+                            [UserId] INT NULL,
+                            [Body] NVARCHAR(MAX) NOT NULL,
+                            [IsInternalNote] BIT NOT NULL DEFAULT 0,
+                            [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                            CONSTRAINT FK_TicketComments_Tickets FOREIGN KEY (TicketId) REFERENCES Tickets(Id) ON DELETE CASCADE,
+                            CONSTRAINT FK_TicketComments_Users FOREIGN KEY (UserId) REFERENCES TenantUsers(Id)
+                        );
+                    END
+
+                    -- Knowledge Base Module
+                    IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[Articles]') AND type in (N'U'))
+                    BEGIN
+                        CREATE TABLE [dbo].[Articles] (
+                            [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                            [Title] NVARCHAR(200) NOT NULL,
+                            [Content] NVARCHAR(MAX) NOT NULL DEFAULT '',
+                            [Category] NVARCHAR(100) NOT NULL DEFAULT 'General',
+                            [Tags] NVARCHAR(200) NULL,
+                            [IsPublished] BIT NOT NULL DEFAULT 0,
+                            [AuthorId] INT NULL,
+                            [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                            [UpdatedAt] DATETIME2 NULL,
+                            CONSTRAINT FK_Articles_Users FOREIGN KEY (AuthorId) REFERENCES TenantUsers(Id)
+                        );
                     END
                     ";
                     command.ExecuteNonQuery();
@@ -173,6 +305,41 @@ namespace CRM.Api.Data
             {
                 // Log or ignore if it fails (e.g. table doesn't exist yet, which EnsureCreated should handle)
                 Console.WriteLine($"DB Update Error: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Truncates custom fields tables - USE WITH CAUTION! This deletes all custom field data.
+        /// Call this method from Program.cs when you want to reset custom fields for testing.
+        /// </summary>
+        public static void TruncateCustomFieldsTables(ApplicationDbContext context)
+        {
+            try
+            {
+                var connection = context.Database.GetDbConnection();
+                connection.Open();
+
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = @"
+                    -- Delete all custom field values first (child table)
+                    DELETE FROM AppCustomFieldValues;
+                    
+                    -- Delete all custom field definitions (parent table)
+                    DELETE FROM AppCustomFields;
+                    
+                    -- Reset identity seeds to start from 1
+                    DBCC CHECKIDENT ('AppCustomFieldValues', RESEED, 0);
+                    DBCC CHECKIDENT ('AppCustomFields', RESEED, 0);
+                    ";
+                    command.ExecuteNonQuery();
+                }
+
+                Console.WriteLine("✅ Custom fields tables truncated successfully!");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ Error truncating custom fields tables: {ex.Message}");
             }
         }
     }

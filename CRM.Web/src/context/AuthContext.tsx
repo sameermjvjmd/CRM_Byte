@@ -3,8 +3,9 @@ import type { LoginRequest, RegisterRequest, AuthState } from '../types/auth';
 import authApi from '../api/authApi';
 
 interface AuthContextType extends AuthState {
-    login: (data: LoginRequest) => Promise<{ success: boolean; message?: string }>;
+    login: (data: LoginRequest) => Promise<{ success: boolean; message?: string; twoFactorToken?: string }>;
     register: (data: RegisterRequest) => Promise<{ success: boolean; message?: string }>;
+    verify2FA: (email: string, code: string, tempToken: string) => Promise<{ success: boolean; message?: string }>;
     logout: () => Promise<void>;
     refreshUser: () => Promise<void>;
     hasPermission: (permission: string) => boolean;
@@ -101,7 +102,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                 return { success: true };
             }
 
-            return { success: false, message: response.message || 'Login failed' };
+            return {
+                success: false,
+                message: response.message || 'Login failed',
+                twoFactorToken: response.twoFactorToken
+            };
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : 'Login failed';
             return { success: false, message };
@@ -114,6 +119,28 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
             return { success: response.success, message: response.message };
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : 'Registration failed';
+            return { success: false, message };
+        }
+    }, []);
+
+    const verify2FA = useCallback(async (email: string, code: string, tempToken: string) => {
+        try {
+            const response = await authApi.validate2FA(email, code, tempToken);
+
+            if (response.success && response.user) {
+                setState({
+                    user: response.user,
+                    isAuthenticated: true,
+                    isLoading: false,
+                    accessToken: response.accessToken || null,
+                    refreshToken: response.refreshToken || null,
+                });
+                return { success: true };
+            }
+
+            return { success: false, message: response.message || 'Verification failed' };
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : 'Verification failed';
             return { success: false, message };
         }
     }, []);
@@ -162,6 +189,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         ...state,
         login,
         register,
+        verify2FA,
         logout,
         refreshUser,
         hasPermission,

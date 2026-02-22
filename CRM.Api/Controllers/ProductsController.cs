@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CRM.Api.Data;
@@ -5,6 +6,7 @@ using CRM.Api.Models;
 
 namespace CRM.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class ProductsController : ControllerBase
@@ -211,3 +213,4 @@ namespace CRM.Api.Controllers
         }
     }
 }
+

@@ -1,8 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
+#nullable disable
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CRM.Api.Data;
 using CRM.Api.Models;
 using CRM.Api.Models.Marketing;
+using CRM.Api.Models.Reporting;
 using CRM.Api.DTOs.Reporting;
 using CRM.Api.Services.Reporting;
 using System.Security.Claims;
@@ -10,6 +13,7 @@ using System.Text;
 
 namespace CRM.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class ReportsController : ControllerBase
@@ -17,12 +21,21 @@ namespace CRM.Api.Controllers
         private readonly ApplicationDbContext _context;
         private readonly ILogger<ReportsController> _logger;
         private readonly IReportBuilderService _reportService;
+        private readonly IPdfExportService _pdfExportService;
+        private readonly IExcelExportService _excelExportService;
 
-        public ReportsController(ApplicationDbContext context, ILogger<ReportsController> logger, IReportBuilderService reportService)
+        public ReportsController(
+            ApplicationDbContext context, 
+            ILogger<ReportsController> logger, 
+            IReportBuilderService reportService,
+            IPdfExportService pdfExportService,
+            IExcelExportService excelExportService)
         {
             _context = context;
             _logger = logger;
             _reportService = reportService;
+            _pdfExportService = pdfExportService;
+            _excelExportService = excelExportService;
         }
 
         private int GetUserId()
@@ -369,6 +382,217 @@ namespace CRM.Api.Controllers
             });
         }
 
+        [HttpGet("opportunities/win-loss-analysis")]
+        public async Task<ActionResult<object>> GetWinLossAnalysis([FromQuery] string timeRange = "all")
+        {
+            DateTime? startDate = timeRange?.ToLower() switch
+            {
+                "30days" => DateTime.UtcNow.AddDays(-30),
+                "90days" => DateTime.UtcNow.AddDays(-90),
+                "year" => DateTime.UtcNow.AddYears(-1),
+                _ => null
+            };
+
+            var query = _context.Opportunities
+                .Include(o => o.StageHistory)
+                .Where(o => o.Stage == "Closed Won" || o.Stage == "Closed Lost");
+
+            if (startDate.HasValue)
+            {
+                query = query.Where(o => o.ActualCloseDate >= startDate);
+            }
+
+            var closedDeals = await query.ToListAsync();
+
+            // Stats Calculations
+            var wonDeals = closedDeals.Where(o => o.Stage == "Closed Won").ToList();
+            var lostDeals = closedDeals.Where(o => o.Stage == "Closed Lost").ToList();
+
+            var stats = new
+            {
+                totalOpportunities = closedDeals.Count,
+                wonCount = wonDeals.Count,
+                lostCount = lostDeals.Count,
+                winRate = closedDeals.Count > 0 ? (double)wonDeals.Count / closedDeals.Count * 100 : 0,
+                totalWonValue = wonDeals.Sum(o => o.Amount),
+                totalLostValue = lostDeals.Sum(o => o.Amount),
+                avgWonValue = wonDeals.Count > 0 ? wonDeals.Average(o => o.Amount) : 0,
+                avgLostValue = lostDeals.Count > 0 ? lostDeals.Average(o => o.Amount) : 0,
+                avgDaysToWin = wonDeals.Count > 0 ? wonDeals.Average(o => o.TotalDaysToClose > 0 ? o.TotalDaysToClose : (o.ActualCloseDate.HasValue ? (o.ActualCloseDate.Value - o.CreatedAt).Days : 0)) : 0,
+                avgDaysToLose = lostDeals.Count > 0 ? lostDeals.Average(o => o.TotalDaysToClose > 0 ? o.TotalDaysToClose : (o.ActualCloseDate.HasValue ? (o.ActualCloseDate.Value - o.CreatedAt).Days : 0)) : 0
+            };
+
+            // Win Reasons
+            var winReasons = wonDeals
+                .Where(o => !string.IsNullOrEmpty(o.WinReason))
+                .GroupBy(o => o.WinReason)
+                .Select(g => new {
+                    reason = g.Key,
+                    count = g.Count(),
+                    percentage = (double)g.Count() / wonDeals.Count * 100,
+                    totalValue = g.Sum(o => o.Amount)
+                })
+                .OrderByDescending(x => x.count)
+                .ToList();
+
+            // Loss Reasons
+            var lossReasons = lostDeals
+                .Where(o => !string.IsNullOrEmpty(o.LostReason))
+                .GroupBy(o => o.LostReason)
+                .Select(g => new {
+                    reason = g.Key,
+                    count = g.Count(),
+                    percentage = (double)g.Count() / lostDeals.Count * 100,
+                    totalValue = g.Sum(o => o.Amount)
+                })
+                .OrderByDescending(x => x.count)
+                .ToList();
+
+            // Competitor Analysis
+            var competitorAnalysis = closedDeals
+                .Where(o => !string.IsNullOrEmpty(o.PrimaryCompetitor))
+                .GroupBy(o => o.PrimaryCompetitor)
+                .Select(g => new {
+                    competitor = g.Key,
+                    wonAgainst = g.Count(x => x.Stage == "Closed Won"),
+                    lostAgainst = g.Count(x => x.Stage == "Closed Lost"),
+                    winRate = g.Any() ? (double)g.Count(x => x.Stage == "Closed Won") / g.Count() * 100 : 0
+                })
+                .OrderByDescending(x => x.lostAgainst + x.wonAgainst)
+                .ToList();
+
+            // Stage Analysis (Last stage before close)
+            // Logic: Determine from which stage each deal was closed.
+            // Since we don't have a direct "ClosedFromStage" field, we check StageHistory.
+            // If unavailable, we can't reliably report this. For now return empty.
+            var stageAnalysis = new List<object>();
+
+            return Ok(new
+            {
+                stats,
+                winReasons,
+                lossReasons,
+                competitorAnalysis,
+                stageAnalysis
+            });
+        }
+
+        [HttpGet("opportunities/velocity")]
+        public async Task<ActionResult<object>> GetVelocityStats()
+        {
+            var wonDeals = await _context.Opportunities
+                .Where(o => o.Stage == "Closed Won")
+                .ToListAsync();
+            
+            var thirtyDaysAgo = DateTime.UtcNow.AddDays(-30);
+            var wonLast30 = wonDeals.Where(o => o.ActualCloseDate >= thirtyDaysAgo).ToList();
+            var allClosedLast30 = await _context.Opportunities
+                .Where(o => (o.Stage == "Closed Won" || o.Stage == "Closed Lost") && o.ActualCloseDate >= thirtyDaysAgo)
+                .CountAsync();
+
+            double avgSalesCycle = 0;
+            if (wonDeals.Any())
+            {
+                avgSalesCycle = wonDeals.Average(o => {
+                    if (o.TotalDaysToClose > 0) return o.TotalDaysToClose;
+                    if (o.ActualCloseDate.HasValue) return (o.ActualCloseDate.Value - o.CreatedAt).TotalDays;
+                    return 0;
+                });
+            }
+
+            return Ok(new
+            {
+                avgSalesCycle,
+                dealsClosed30Days = wonLast30.Count,
+                revenueClosed30Days = wonLast30.Sum(o => o.Amount),
+                winRate30Days = allClosedLast30 > 0 ? (double)wonLast30.Count / allClosedLast30 * 100 : 0
+            });
+        }
+
+        [HttpGet("opportunities/stage-velocity")]
+        public async Task<ActionResult<IEnumerable<object>>> GetStageVelocity()
+        {
+            var history = await _context.StageHistories
+                .Where(h => h.DaysInPreviousStage > 0)
+                .GroupBy(h => h.FromStage)
+                .Select(g => new {
+                    Stage = g.Key,
+                    AvgDays = g.Average(h => h.DaysInPreviousStage),
+                    Count = g.Count(),
+                    MinDays = g.Min(h => h.DaysInPreviousStage),
+                    MaxDays = g.Max(h => h.DaysInPreviousStage)
+                })
+                .ToListAsync();
+            
+            var result = history.Select(h => new {
+                stage = h.Stage ?? "New",
+                avgDaysInStage = h.AvgDays,
+                count = h.Count,
+                minDays = h.MinDays,
+                maxDays = h.MaxDays
+            }).ToList();
+
+            return Ok(result);
+        }
+
+        [HttpGet("opportunities/velocity-trends")]
+        public async Task<ActionResult<IEnumerable<object>>> GetVelocityTrends()
+        {
+             var trends = await _context.Opportunities
+                .Where(o => o.Stage == "Closed Won" && o.ActualCloseDate.HasValue)
+                .ToListAsync(); 
+                
+             var grouped = trends
+                .GroupBy(o => new { o.ActualCloseDate.Value.Year, o.ActualCloseDate.Value.Month })
+                .Select(g => new {
+                    Period = $"{g.Key.Month}/{g.Key.Year}",
+                    AvgDays = g.Average(o => o.TotalDaysToClose > 0 ? o.TotalDaysToClose : (o.ActualCloseDate.Value - o.CreatedAt).TotalDays),
+                    DealsCount = g.Count(),
+                    SortDate = new DateTime(g.Key.Year, g.Key.Month, 1)
+                })
+                .OrderByDescending(x => x.SortDate)
+                .Take(12)
+                .OrderBy(x => x.SortDate)
+                .Select(x => new {
+                    period = x.Period,
+                    avgDays = x.AvgDays,
+                    dealsCount = x.DealsCount
+                })
+                .ToList();
+
+            return Ok(grouped);
+        }
+
+        [HttpGet("opportunities/leaderboard")]
+        public async Task<ActionResult<IEnumerable<object>>> GetLeaderboard()
+        {
+            var opportunities = await _context.Opportunities.ToListAsync();
+
+            var leaderboard = opportunities
+                .GroupBy(o => string.IsNullOrWhiteSpace(o.Owner) ? "Unassigned" : o.Owner)
+                .Select(g => {
+                     var won = g.Where(o => o.Stage == "Closed Won").ToList();
+                     var lost = g.Where(o => o.Stage == "Closed Lost").ToList();
+                     var open = g.Where(o => o.Stage != "Closed Won" && o.Stage != "Closed Lost").ToList();
+                     var closedCount = won.Count + lost.Count;
+
+                     return new {
+                        owner = g.Key,
+                        totalDeals = g.Count(),
+                        wonDeals = won.Count,
+                        lostDeals = lost.Count,
+                        openDeals = open.Count,
+                        wonValue = won.Sum(o => o.Amount),
+                        pipelineValue = open.Sum(o => o.Amount),
+                        winRate = closedCount > 0 ? (double)won.Count / closedCount * 100 : 0
+                     };
+                })
+                .OrderByDescending(x => x.wonValue)
+                .ToList();
+
+            return Ok(leaderboard);
+        }
+
         // =============================================
         // MARKETING REPORTS
         // =============================================
@@ -453,46 +677,137 @@ namespace CRM.Api.Controllers
         // EXPORT ENDPOINTS
         // =============================================
 
-        [HttpGet("export/contacts/csv")]
-        public async Task<IActionResult> ExportContactsCsv()
+        private async Task<List<ContactExportDto>> GetContactsForExport()
         {
             var contacts = await _context.Contacts
                 .Include(c => c.Company)
                 .OrderBy(c => c.LastName)
                 .ToListAsync();
 
+            return contacts.Select(c => new ContactExportDto
+            {
+                FirstName = c.FirstName,
+                LastName = c.LastName,
+                Email = c.Email,
+                Phone = c.Phone,
+                JobTitle = c.JobTitle,
+                Company = c.Company?.Name,
+                Status = c.Status,
+                CreatedAt = c.CreatedAt
+            }).ToList();
+        }
+
+        [HttpGet("export/contacts/csv")]
+        public async Task<IActionResult> ExportContactsCsv()
+        {
+            var data = await GetContactsForExport();
             var csv = new StringBuilder();
             csv.AppendLine("First Name,Last Name,Email,Phone,Job Title,Company,Status,Created At");
             
-            foreach (var c in contacts)
+            foreach (var c in data)
             {
-                csv.AppendLine($"\"{c.FirstName}\",\"{c.LastName}\",\"{c.Email}\",\"{c.Phone}\",\"{c.JobTitle}\",\"{c.Company?.Name}\",\"{c.Status}\",\"{c.CreatedAt:yyyy-MM-dd}\"");
+                csv.AppendLine($"\"{c.FirstName}\",\"{c.LastName}\",\"{c.Email}\",\"{c.Phone}\",\"{c.JobTitle}\",\"{c.Company}\",\"{c.Status}\",\"{c.CreatedAt:yyyy-MM-dd}\"");
             }
 
             return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", "contacts_export.csv");
         }
 
-        [HttpGet("export/companies/csv")]
-        public async Task<IActionResult> ExportCompaniesCsv()
+        [HttpGet("export/contacts/pdf")]
+        public async Task<IActionResult> ExportContactsPdf()
+        {
+            var data = await GetContactsForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Contacts Report", 
+                Description = "List of all contacts",
+                Category = "Contacts"
+            };
+            
+            var pdfBytes = _pdfExportService.ExportReportToPdf(report, data);
+            return File(pdfBytes, "application/pdf", "contacts_export.pdf");
+        }
+
+        [HttpGet("export/contacts/excel")]
+        public async Task<IActionResult> ExportContactsExcel()
+        {
+            var data = await GetContactsForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Contacts Report", 
+                Description = "List of all contacts",
+                Category = "Contacts"
+            };
+            
+            var excelBytes = _excelExportService.ExportReportToExcel(report, data);
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "contacts_export.xlsx");
+        }
+
+        private async Task<List<CompanyExportDto>> GetCompaniesForExport()
         {
             var companies = await _context.Companies
                 .Include(c => c.Contacts)
                 .OrderBy(c => c.Name)
                 .ToListAsync();
 
+            return companies.Select(c => new CompanyExportDto
+            {
+                Name = c.Name,
+                Industry = c.Industry,
+                Website = c.Website,
+                Phone = c.Phone,
+                City = c.City,
+                State = c.State,
+                ContactCount = c.Contacts?.Count ?? 0,
+                CreatedAt = c.CreatedAt
+            }).ToList();
+        }
+
+        [HttpGet("export/companies/csv")]
+        public async Task<IActionResult> ExportCompaniesCsv()
+        {
+            var data = await GetCompaniesForExport();
             var csv = new StringBuilder();
             csv.AppendLine("Name,Industry,Website,Phone,Address,City,State,Contact Count,Created At");
             
-            foreach (var c in companies)
+            foreach (var c in data)
             {
-                csv.AppendLine($"\"{c.Name}\",\"{c.Industry}\",\"{c.Website}\",\"{c.Phone}\",\"{c.Address}\",\"{c.City}\",\"{c.State}\",{c.Contacts?.Count ?? 0},\"{c.CreatedAt:yyyy-MM-dd}\"");
+                csv.AppendLine($"\"{c.Name}\",\"{c.Industry}\",\"{c.Website}\",\"{c.Phone}\",\"\",\"{c.City}\",\"{c.State}\",{c.ContactCount},\"{c.CreatedAt:yyyy-MM-dd}\"");
             }
 
             return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", "companies_export.csv");
         }
 
-        [HttpGet("export/opportunities/csv")]
-        public async Task<IActionResult> ExportOpportunitiesCsv()
+        [HttpGet("export/companies/pdf")]
+        public async Task<IActionResult> ExportCompaniesPdf()
+        {
+            var data = await GetCompaniesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Companies Report", 
+                Description = "List of all companies",
+                Category = "Companies"
+            };
+            
+            var pdfBytes = _pdfExportService.ExportReportToPdf(report, data);
+            return File(pdfBytes, "application/pdf", "companies_export.pdf");
+        }
+
+        [HttpGet("export/companies/excel")]
+        public async Task<IActionResult> ExportCompaniesExcel()
+        {
+            var data = await GetCompaniesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Companies Report", 
+                Description = "List of all companies",
+                Category = "Companies"
+            };
+            
+            var excelBytes = _excelExportService.ExportReportToExcel(report, data);
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "companies_export.xlsx");
+        }
+
+        private async Task<List<OpportunityExportDto>> GetOpportunitiesForExport()
         {
             var opportunities = await _context.Opportunities
                 .Include(o => o.Contact)
@@ -500,34 +815,129 @@ namespace CRM.Api.Controllers
                 .OrderByDescending(o => o.Amount)
                 .ToListAsync();
 
+            return opportunities.Select(o => new OpportunityExportDto
+            {
+                Name = o.Name,
+                Amount = o.Amount,
+                Stage = o.Stage,
+                Probability = o.Probability,
+                ExpectedClose = o.ExpectedCloseDate,
+                Contact = o.Contact != null ? $"{o.Contact.FirstName} {o.Contact.LastName}" : null,
+                Company = o.Company?.Name,
+                Source = o.Source,
+                Type = o.Type,
+                CreatedAt = o.CreatedAt
+            }).ToList();
+        }
+
+        [HttpGet("export/opportunities/csv")]
+        public async Task<IActionResult> ExportOpportunitiesCsv()
+        {
+            var data = await GetOpportunitiesForExport();
             var csv = new StringBuilder();
             csv.AppendLine("Name,Amount,Stage,Probability,Expected Close,Contact,Company,Source,Type,Created At");
             
-            foreach (var o in opportunities)
+            foreach (var o in data)
             {
-                csv.AppendLine($"\"{o.Name}\",{o.Amount},\"{o.Stage}\",{o.Probability},\"{o.ExpectedCloseDate:yyyy-MM-dd}\",\"{o.Contact?.FirstName} {o.Contact?.LastName}\",\"{o.Company?.Name}\",\"{o.Source}\",\"{o.Type}\",\"{o.CreatedAt:yyyy-MM-dd}\"");
+                csv.AppendLine($"\"{o.Name}\",{o.Amount},\"{o.Stage}\",{o.Probability},\"{o.ExpectedClose:yyyy-MM-dd}\",\"{o.Contact}\",\"{o.Company}\",\"{o.Source}\",\"{o.Type}\",\"{o.CreatedAt:yyyy-MM-dd}\"");
             }
 
             return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", "opportunities_export.csv");
         }
 
-        [HttpGet("export/activities/csv")]
-        public async Task<IActionResult> ExportActivitiesCsv()
+        [HttpGet("export/opportunities/pdf")]
+        public async Task<IActionResult> ExportOpportunitiesPdf()
+        {
+            var data = await GetOpportunitiesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Opportunities Report", 
+                Description = "List of all opportunities",
+                Category = "Opportunities"
+            };
+            
+            var pdfBytes = _pdfExportService.ExportReportToPdf(report, data);
+            return File(pdfBytes, "application/pdf", "opportunities_export.pdf");
+        }
+
+        [HttpGet("export/opportunities/excel")]
+        public async Task<IActionResult> ExportOpportunitiesExcel()
+        {
+            var data = await GetOpportunitiesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Opportunities Report", 
+                Description = "List of all opportunities",
+                Category = "Opportunities"
+            };
+            
+            var excelBytes = _excelExportService.ExportReportToExcel(report, data);
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "opportunities_export.xlsx");
+        }
+
+        private async Task<List<ActivityExportDto>> GetActivitiesForExport()
         {
             var activities = await _context.Activities
                 .Include(a => a.Contact)
                 .OrderByDescending(a => a.StartTime)
                 .ToListAsync();
 
+            return activities.Select(a => new ActivityExportDto
+            {
+                Subject = a.Subject,
+                Type = a.Type,
+                Category = a.Category,
+                StartTime = a.StartTime,
+                IsCompleted = a.IsCompleted,
+                Contact = a.Contact != null ? $"{a.Contact.FirstName} {a.Contact.LastName}" : null,
+                Notes = a.Notes,
+                CreatedAt = a.CreatedAt
+            }).ToList();
+        }
+
+        [HttpGet("export/activities/csv")]
+        public async Task<IActionResult> ExportActivitiesCsv()
+        {
+            var data = await GetActivitiesForExport();
             var csv = new StringBuilder();
             csv.AppendLine("Subject,Type,Category,Start Time,Is Completed,Contact,Notes,Created At");
             
-            foreach (var a in activities)
+            foreach (var a in data)
             {
-                csv.AppendLine($"\"{a.Subject}\",\"{a.Type}\",\"{a.Category}\",\"{a.StartTime:yyyy-MM-dd}\",{a.IsCompleted},\"{a.Contact?.FirstName} {a.Contact?.LastName}\",\"{a.Notes?.Replace("\"", "\"\"")}\",\"{a.CreatedAt:yyyy-MM-dd}\"");
+                csv.AppendLine($"\"{a.Subject}\",\"{a.Type}\",\"{a.Category}\",\"{a.StartTime:yyyy-MM-dd}\",{a.IsCompleted},\"{a.Contact}\",\"{a.Notes?.Replace("\"", "\"\"")}\",\"{a.CreatedAt:yyyy-MM-dd}\"");
             }
 
             return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", "activities_export.csv");
+        }
+
+        [HttpGet("export/activities/pdf")]
+        public async Task<IActionResult> ExportActivitiesPdf()
+        {
+            var data = await GetActivitiesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Activities Report", 
+                Description = "Activity Log",
+                Category = "Activities"
+            };
+            
+            var pdfBytes = _pdfExportService.ExportReportToPdf(report, data);
+            return File(pdfBytes, "application/pdf", "activities_export.pdf");
+        }
+
+        [HttpGet("export/activities/excel")]
+        public async Task<IActionResult> ExportActivitiesExcel()
+        {
+            var data = await GetActivitiesForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Activities Report", 
+                Description = "Activity Log",
+                Category = "Activities"
+            };
+            
+            var excelBytes = _excelExportService.ExportReportToExcel(report, data);
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "activities_export.xlsx");
         }
 
         // =============================================
@@ -618,5 +1028,8 @@ namespace CRM.Api.Controllers
             if (!result) return NotFound(); // Or Forbidden, but service returns false for both currently
             return NoContent();
         }
+
+
     }
 }
+

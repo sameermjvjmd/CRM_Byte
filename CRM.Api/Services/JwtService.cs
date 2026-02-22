@@ -11,6 +11,7 @@ namespace CRM.Api.Services
     {
         string GenerateAccessToken(TenantUser user, List<string> roles, List<string> permissions);
         string GenerateRefreshToken();
+        string GeneratePreAuthToken(TenantUser user);
         ClaimsPrincipal? ValidateToken(string token);
         int? GetUserIdFromToken(string token);
     }
@@ -75,6 +76,30 @@ namespace CRM.Api.Services
             using var rng = RandomNumberGenerator.Create();
             rng.GetBytes(randomBytes);
             return Convert.ToBase64String(randomBytes);
+        }
+        
+        public string GeneratePreAuthToken(TenantUser user)
+        {
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new Claim(ClaimTypes.Email, user.Email),
+                new Claim("userId", user.Id.ToString()),
+                new Claim("2fa_pending", "true")
+            };
+
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_secretKey));
+            var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+            var token = new JwtSecurityToken(
+                issuer: _issuer,
+                audience: _audience,
+                claims: claims,
+                expires: DateTime.UtcNow.AddMinutes(5), // Short-lived: 5 minutes
+                signingCredentials: credentials
+            );
+
+            return new JwtSecurityTokenHandler().WriteToken(token);
         }
 
         public ClaimsPrincipal? ValidateToken(string token)

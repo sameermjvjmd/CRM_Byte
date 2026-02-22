@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CRM.Api.Data;
@@ -6,6 +7,7 @@ using CRM.Api.Services;
 
 namespace CRM.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class QuotesController : ControllerBase
@@ -78,6 +80,7 @@ namespace CRM.Api.Controllers
                 .Include(q => q.Opportunity)
                 .Include(q => q.LineItems.OrderBy(li => li.SortOrder))
                     .ThenInclude(li => li.Product)
+                .Include(q => q.QuoteTemplate)
                 .FirstOrDefaultAsync(q => q.Id == id);
 
             if (quote == null)
@@ -120,6 +123,16 @@ namespace CRM.Api.Controllers
 
             quote.CreatedAt = DateTime.UtcNow;
             quote.LastModifiedAt = DateTime.UtcNow;
+
+            // Assign default template if not specified
+            if (quote.QuoteTemplateId == null)
+            {
+                var defaultTemplate = await _context.QuoteTemplates.FirstOrDefaultAsync(t => t.IsDefault);
+                if (defaultTemplate != null)
+                {
+                    quote.QuoteTemplateId = defaultTemplate.Id;
+                }
+            }
 
             // Calculate totals
             CalculateQuoteTotals(quote);
@@ -200,6 +213,18 @@ namespace CRM.Api.Controllers
             try
             {
                 await _context.SaveChangesAsync();
+
+                // Trigger workflow for Quote Update
+                await _workflowService.TriggerOnUpdate("Quote", id, new
+                {
+                    existingQuote.Id,
+                    existingQuote.QuoteNumber,
+                    existingQuote.Subject,
+                    existingQuote.Status,
+                    existingQuote.Total,
+                    existingQuote.ContactId,
+                    existingQuote.LastModifiedAt
+                });
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -250,6 +275,17 @@ namespace CRM.Api.Controllers
 
             await _context.SaveChangesAsync();
 
+            // Trigger workflow for Quote Sent
+            await _workflowService.TriggerOnUpdate("Quote", id, new
+            {
+                quote.Id,
+                quote.QuoteNumber,
+                quote.Subject,
+                quote.Status,
+                quote.Total,
+                quote.LastModifiedAt
+            });
+
             return Ok(new { message = "Quote sent successfully", sentTo = request.Email });
         }
 
@@ -289,9 +325,24 @@ namespace CRM.Api.Controllers
             quote.AcceptedDate = DateTime.UtcNow;
             quote.AcceptedByName = request.AcceptedBy;
             quote.AcceptedByEmail = request.Email;
+            quote.SignatureData = request.Signature;
+            quote.SignerIPAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
             quote.LastModifiedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
+
+            // Trigger workflow for Quote Accepted
+            await _workflowService.TriggerOnUpdate("Quote", id, new
+            {
+                quote.Id,
+                quote.QuoteNumber,
+                quote.Subject,
+                quote.Status,
+                quote.Total,
+                quote.AcceptedDate,
+                quote.AcceptedByName,
+                quote.LastModifiedAt
+            });
 
             return Ok(new { message = "Quote accepted", acceptedAt = quote.AcceptedDate });
         }
@@ -313,6 +364,19 @@ namespace CRM.Api.Controllers
 
             await _context.SaveChangesAsync();
 
+            // Trigger workflow for Quote Declined
+            await _workflowService.TriggerOnUpdate("Quote", id, new
+            {
+                quote.Id,
+                quote.QuoteNumber,
+                quote.Subject,
+                quote.Status,
+                quote.Total,
+                quote.DeclinedDate,
+                quote.DeclineReason,
+                quote.LastModifiedAt
+            });
+
             return Ok(new { message = "Quote declined", reason = request.Reason });
         }
 
@@ -324,6 +388,7 @@ namespace CRM.Api.Controllers
                 .Include(q => q.Contact)
                 .Include(q => q.Company)
                 .Include(q => q.LineItems.OrderBy(li => li.SortOrder))
+                .Include(q => q.QuoteTemplate)
                 .FirstOrDefaultAsync(q => q.PublicToken == token);
 
             if (quote == null)
@@ -369,9 +434,24 @@ namespace CRM.Api.Controllers
             quote.AcceptedDate = DateTime.UtcNow;
             quote.AcceptedByName = request.AcceptedBy;
             quote.AcceptedByEmail = request.Email;
+            quote.SignatureData = request.Signature;
+            quote.SignerIPAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
             quote.LastModifiedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
+
+            // Trigger workflow for Quote Accepted (Public)
+            await _workflowService.TriggerOnUpdate("Quote", quote.Id, new
+            {
+                quote.Id,
+                quote.QuoteNumber,
+                quote.Subject,
+                quote.Status,
+                quote.Total,
+                quote.AcceptedDate,
+                quote.AcceptedByName,
+                quote.LastModifiedAt
+            });
 
             return Ok(new { message = "Quote accepted", acceptedAt = quote.AcceptedDate });
         }
@@ -392,6 +472,19 @@ namespace CRM.Api.Controllers
             quote.LastModifiedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
+
+            // Trigger workflow for Quote Declined (Public)
+            await _workflowService.TriggerOnUpdate("Quote", quote.Id, new
+            {
+                quote.Id,
+                quote.QuoteNumber,
+                quote.Subject,
+                quote.Status,
+                quote.Total,
+                quote.DeclinedDate,
+                quote.DeclineReason,
+                quote.LastModifiedAt
+            });
 
             return Ok(new { message = "Quote declined", reason = request.Reason });
         }
@@ -588,3 +681,4 @@ namespace CRM.Api.Controllers
         public string? Reason { get; set; }
     }
 }
+

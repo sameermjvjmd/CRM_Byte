@@ -49,6 +49,14 @@ export const usersApi = {
      */
     deleteUser: async (id: number): Promise<void> => {
         await api.delete(`/users/${id}`);
+    },
+
+    /**
+     * Disable 2FA for a user (Admin only)
+     */
+    disableTwoFactor: async (id: number): Promise<{ message: string }> => {
+        const response = await api.post<{ message: string }>(`/auth/admin/2fa/disable/${id}`);
+        return response.data;
     }
 };
 

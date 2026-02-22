@@ -72,7 +72,7 @@ const UpcomingActivitiesWidget = () => {
 
     return (
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-purple-50 to-pink-50">
+            <div className="px-4 md:px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-purple-50 to-pink-50">
                 <div className="flex items-center justify-between">
                     <div>
                         <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Upcoming Activities</h3>
@@ -82,7 +82,7 @@ const UpcomingActivitiesWidget = () => {
                 </div>
             </div>
 
-            <div className="p-6">
+            <div className="p-4 md:p-6">
                 {activities.length === 0 ? (
                     <div className="text-center py-8 text-slate-400">
                         <CheckCircle2 className="mx-auto mb-2 opacity-20" size={40} />

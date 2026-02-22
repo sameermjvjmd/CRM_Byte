@@ -5,7 +5,7 @@ import type { UserDto, CreateUserRequest } from '../types/auth'; // Updated type
 import UserFormModal from '../components/users/UserFormModal';
 import {
     Shield, UserPlus, ArrowLeft, Search, ShieldCheck,
-    Edit2, Trash2, Power, CheckCircle
+    Edit2, Trash2, Power, CheckCircle, ShieldOff
 } from 'lucide-react';
 
 const UserManagementPage = () => {
@@ -65,6 +65,19 @@ const UserManagementPage = () => {
         } catch (error) {
             console.error('Error deleting user', error);
             alert('Failed to delete user');
+        }
+    };
+
+    const handleDisable2FA = async (user: UserDto) => {
+        if (!confirm(`Are you sure you want to DISABLE 2FA for ${user.fullName}? They will be able to login with just their password.`)) return;
+
+        try {
+            await usersApi.disableTwoFactor(user.id);
+            // Optimistic update
+            setUsers(users.map(u => u.id === user.id ? { ...u, twoFactorEnabled: false } : u));
+        } catch (error) {
+            console.error('Error disabling 2FA', error);
+            alert('Failed to disable 2FA');
         }
     };
 
@@ -144,7 +157,7 @@ const UserManagementPage = () => {
                         </div>
                     </div>
 
-                    <table className="w-full text-left border-collapse act-table">
+                    <table className="w-full text-left border-collapse crm-table">
                         <thead>
                             <tr>
                                 <th className="px-6 py-4">Full Name & Identity</th>
@@ -206,7 +219,7 @@ const UserManagementPage = () => {
                                             {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : 'NEVER'}
                                         </td>
                                         <td className="px-6 py-4 text-right">
-                                            <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <div className="flex items-center justify-end gap-1">
                                                 <button
                                                     onClick={() => handleToggleStatus(user)}
                                                     className={`p-1.5 rounded transition-colors ${user.isActive
@@ -231,6 +244,15 @@ const UserManagementPage = () => {
                                                 >
                                                     <Trash2 size={14} />
                                                 </button>
+                                                {user.twoFactorEnabled && (
+                                                    <button
+                                                        onClick={() => handleDisable2FA(user)}
+                                                        className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded transition-colors"
+                                                        title="Disable 2FA"
+                                                    >
+                                                        <ShieldOff size={14} />
+                                                    </button>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

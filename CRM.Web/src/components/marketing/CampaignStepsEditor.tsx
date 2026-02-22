@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Mail, Plus, Clock, Trash2, Edit, Save, X, MoveUp, MoveDown, Layers } from 'lucide-react';
 import api from '../../api/api';
 import { toast } from 'react-hot-toast';
+import { emailApi, type EmailTemplate } from '../../api/emailApi';
 
 interface CampaignStep {
     id: number;
@@ -28,6 +29,7 @@ const CampaignStepsEditor: React.FC<Props> = ({ campaignId, campaignName, onClos
     const [loading, setLoading] = useState(true);
     const [showAddForm, setShowAddForm] = useState(false);
     const [editingStepId, setEditingStepId] = useState<number | null>(null);
+    const [templates, setTemplates] = useState<EmailTemplate[]>([]);
 
     const [formData, setFormData] = useState({
         name: '',
@@ -39,6 +41,7 @@ const CampaignStepsEditor: React.FC<Props> = ({ campaignId, campaignName, onClos
 
     useEffect(() => {
         fetchSteps();
+        fetchTemplates();
     }, [campaignId]);
 
     const fetchSteps = async () => {
@@ -50,6 +53,15 @@ const CampaignStepsEditor: React.FC<Props> = ({ campaignId, campaignName, onClos
             toast.error('Failed to load campaign steps');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const fetchTemplates = async () => {
+        try {
+            const data = await emailApi.getTemplates();
+            setTemplates(data.filter(t => t.isActive));
+        } catch (error) {
+            console.error('Failed to load templates', error);
         }
     };
 
@@ -237,13 +249,72 @@ const CampaignStepsEditor: React.FC<Props> = ({ campaignId, campaignName, onClos
                                                 <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Step Name *</label>
                                                 <input required value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-emerald-500" placeholder="e.g. Welcome Email" />
                                             </div>
-                                            <div>
-                                                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Delay (Minutes) *</label>
-                                                <input type="number" required min="0" value={formData.delayMinutes} onChange={e => setFormData({ ...formData, delayMinutes: parseInt(e.target.value) })} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-emerald-500" />
+                                            <div className="col-span-1">
+                                                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Delay *</label>
+                                                <div className="flex gap-2">
+                                                    <input
+                                                        type="number"
+                                                        required
+                                                        min="0"
+                                                        value={
+                                                            formData.delayMinutes % 1440 === 0 && formData.delayMinutes > 0 ? formData.delayMinutes / 1440 :
+                                                                formData.delayMinutes % 60 === 0 && formData.delayMinutes > 0 ? formData.delayMinutes / 60 :
+                                                                    formData.delayMinutes
+                                                        }
+                                                        onChange={e => {
+                                                            const val = parseInt(e.target.value) || 0;
+                                                            const unitSelect = document.getElementById('unit-select') as HTMLSelectElement;
+                                                            const unit = unitSelect?.value || 'minutes';
+                                                            let mins = val;
+                                                            if (unit === 'hours') mins = val * 60;
+                                                            if (unit === 'days') mins = val * 1440;
+                                                            setFormData({ ...formData, delayMinutes: mins });
+                                                        }}
+                                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-emerald-500"
+                                                    />
+                                                    <select
+                                                        id="unit-select"
+                                                        defaultValue={
+                                                            formData.delayMinutes % 1440 === 0 && formData.delayMinutes > 0 ? 'days' :
+                                                                formData.delayMinutes % 60 === 0 && formData.delayMinutes > 0 ? 'hours' :
+                                                                    'minutes'
+                                                        }
+                                                        onChange={e => {
+                                                            const unit = e.target.value;
+                                                            const input = e.target.previousElementSibling as HTMLInputElement;
+                                                            const val = parseInt(input.value) || 0;
+                                                            let mins = val;
+                                                            if (unit === 'hours') mins = val * 60;
+                                                            if (unit === 'days') mins = val * 1440;
+                                                            setFormData({ ...formData, delayMinutes: mins });
+                                                        }}
+                                                        className="bg-slate-100 border border-slate-200 rounded-lg px-2 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+                                                    >
+                                                        <option value="minutes">Minutes</option>
+                                                        <option value="hours">Hours</option>
+                                                        <option value="days">Days</option>
+                                                    </select>
+                                                </div>
                                             </div>
                                             <div>
                                                 <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Subject *</label>
                                                 <input required value={formData.subject} onChange={e => setFormData({ ...formData, subject: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Email Subject" />
+                                            </div>
+                                            <div className="col-span-2">
+                                                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Use Template</label>
+                                                <select
+                                                    value={formData.templateId || ''}
+                                                    onChange={e => {
+                                                        const tid = e.target.value ? parseInt(e.target.value) : undefined;
+                                                        setFormData(prev => ({ ...prev, templateId: tid }));
+                                                    }}
+                                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-emerald-500"
+                                                >
+                                                    <option value="">-- No Template --</option>
+                                                    {templates.map(t => (
+                                                        <option key={t.id} value={t.id}>{t.name}</option>
+                                                    ))}
+                                                </select>
                                             </div>
                                         </div>
 

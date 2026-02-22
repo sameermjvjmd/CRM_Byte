@@ -10,6 +10,7 @@ using System.Text.Json;
 
 namespace CRM.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class LandingPagesController : ControllerBase
@@ -293,3 +294,4 @@ namespace CRM.Api.Controllers
         }
     }
 }
+

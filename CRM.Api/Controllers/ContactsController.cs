@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CRM.Api.Data;
@@ -6,15 +7,69 @@ using CRM.Api.DTOs;
 
 namespace CRM.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class ContactsController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+        private readonly IWebHostEnvironment _env;
+        private readonly ILogger<ContactsController> _logger;
+        private readonly CRM.Api.Services.Integrations.IO365ContactsService _o365ContactsService;
 
-        public ContactsController(ApplicationDbContext context)
+        public ContactsController(ApplicationDbContext context, IWebHostEnvironment env, ILogger<ContactsController> logger, CRM.Api.Services.Integrations.IO365ContactsService o365ContactsService)
         {
             _context = context;
+            _env = env;
+            _logger = logger;
+            _o365ContactsService = o365ContactsService;
+        }
+
+        // POST: api/contacts/{id}/photo
+        [HttpPost("{id}/photo")]
+        public async Task<IActionResult> PostContactPhoto(int id, IFormFile file)
+        {
+            var contact = await _context.Contacts.FindAsync(id);
+            if (contact == null) return NotFound();
+
+            if (file == null || file.Length == 0)
+                return BadRequest("No file selected.");
+
+            // 75KB limit check
+            if (file.Length > 75 * 1024)
+                return BadRequest("Photo must be less than 75KB.");
+
+            using (var ms = new MemoryStream())
+            {
+                await file.CopyToAsync(ms);
+                var fileBytes = ms.ToArray();
+                var base64 = Convert.ToBase64String(fileBytes);
+                var contentType = file.ContentType;
+                
+                // Store as Data URI directly in the database
+                contact.PhotoUrl = $"data:{contentType};base64,{base64}";
+            }
+
+            contact.LastModifiedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            // Sync to O365 if authenticated
+            try
+            {
+                // Try to get current user ID
+                var userIdClaim = User.FindFirst("id")?.Value;
+                if (!string.IsNullOrEmpty(userIdClaim) && int.TryParse(userIdClaim, out int userId))
+                {
+                    await _o365ContactsService.SyncContactPhotoAsync(id, userId);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to sync photo to O365 for contact {Id}", id);
+                // Don't fail the request if sync fails
+            }
+
+            return Ok(new { photoUrl = contact.PhotoUrl });
         }
 
         // GET: api/contacts
@@ -57,8 +112,8 @@ namespace CRM.Api.Controllers
             }
 
             // Populate Custom Fields
-            contact.CustomValues = await _context.CustomFieldValues
-                .Include(v => v.CustomFieldDefinition)
+            contact.CustomValues = await _context.AppCustomFieldValues
+                .Include(v => v.CustomField)
                 .Where(v => v.EntityId == id && v.EntityType == "Contact")
                 .ToListAsync();
 
@@ -75,16 +130,17 @@ namespace CRM.Api.Controllers
             await _context.SaveChangesAsync();
             
             // Handle Custom Values for Create
-             if (contact.CustomValues != null && contact.CustomValues.Any())
+            if (contact.CustomValues != null && contact.CustomValues.Any())
             {
                 foreach (var field in contact.CustomValues)
                 {
                     field.EntityId = contact.Id;
                     field.EntityType = "Contact";
+                    field.CreatedAt = DateTime.UtcNow;
                     field.UpdatedAt = DateTime.UtcNow;
-                    // Ensure Definition is not treated as new entity
-                    field.CustomFieldDefinition = null; 
-                    _context.CustomFieldValues.Add(field);
+                    // Ensure Navigation is not treated as new entity
+                    field.CustomField = null; 
+                    _context.AppCustomFieldValues.Add(field);
                 }
                 await _context.SaveChangesAsync();
             }
@@ -107,14 +163,10 @@ namespace CRM.Api.Controllers
             // Handle Custom Values Update
             if (contact.CustomValues != null)
             {
-                // Remove existing inputs for this entity to allow clean overwrite (simplest strategy for standard fields)
-                // Or upsert. Upsert is better to preserve history if we added auditing later.
-                // For now, simple Upsert.
-                
                 foreach (var val in contact.CustomValues)
                 {
-                    var existing = await _context.CustomFieldValues
-                        .FirstOrDefaultAsync(v => v.EntityId == id && v.EntityType == "Contact" && v.CustomFieldDefinitionId == val.CustomFieldDefinitionId);
+                    var existing = await _context.AppCustomFieldValues
+                        .FirstOrDefaultAsync(v => v.EntityId == id && v.EntityType == "Contact" && v.CustomFieldId == val.CustomFieldId);
                         
                     if (existing != null)
                     {
@@ -126,9 +178,10 @@ namespace CRM.Api.Controllers
                     {
                         val.EntityId = id;
                         val.EntityType = "Contact";
+                        val.CreatedAt = DateTime.UtcNow;
                         val.UpdatedAt = DateTime.UtcNow;
-                        val.CustomFieldDefinition = null!; // Prevent nav prop issues
-                        _context.CustomFieldValues.Add(val);
+                        val.CustomField = null!; // Prevent nav prop issues
+                        _context.AppCustomFieldValues.Add(val);
                     }
                 }
             }
@@ -166,6 +219,38 @@ namespace CRM.Api.Controllers
             await _context.SaveChangesAsync();
 
             return NoContent();
+        }
+
+        // GET: api/contacts/5/related
+        [HttpGet("{id}/related")]
+        public async Task<ActionResult<IEnumerable<Contact>>> GetRelatedContacts(int id)
+        {
+            var contact = await _context.Contacts.FindAsync(id);
+            if (contact == null) return NotFound();
+
+            var related = new List<Contact>();
+
+            // 1. Same Company
+            if (contact.CompanyId.HasValue)
+            {
+                var companyContacts = await _context.Contacts
+                    .Where(c => c.CompanyId == contact.CompanyId && c.Id != id)
+                    .Take(5)
+                    .ToListAsync();
+                related.AddRange(companyContacts);
+            }
+
+            // 2. Same Last Name (Simple heuristic if no company)
+            if (!contact.CompanyId.HasValue && !string.IsNullOrEmpty(contact.LastName))
+            {
+                 var nameContacts = await _context.Contacts
+                    .Where(c => c.LastName == contact.LastName && c.Id != id)
+                    .Take(3)
+                    .ToListAsync();
+                 related.AddRange(nameContacts);
+            }
+
+            return related.DistinctBy(c => c.Id).ToList();
         }
 
         // POST: api/contacts/search
@@ -517,9 +602,18 @@ namespace CRM.Api.Controllers
         [HttpGet("{contactId}/personalinfo")]
         public async Task<ActionResult<ContactPersonalInfo>> GetContactPersonalInfo(int contactId)
         {
-            var info = await _context.ContactPersonalInfos.FirstOrDefaultAsync(p => p.ContactId == contactId);
-            if (info == null) return NotFound();
-            return info;
+            try
+            {
+                var info = await _context.ContactPersonalInfos.FirstOrDefaultAsync(p => p.ContactId == contactId);
+                // Return null instead of 404 to avoid console errors for optional data
+                if (info == null) return Ok(null); 
+                return info;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting personal info for contact {id}", contactId);
+                return StatusCode(500, new { message = ex.Message });
+            }
         }
 
         // PUT: api/contacts/5/personalinfo
@@ -528,39 +622,47 @@ namespace CRM.Api.Controllers
         {
             if (contactId != info.ContactId) return BadRequest();
 
-            var existing = await _context.ContactPersonalInfos.FirstOrDefaultAsync(p => p.ContactId == contactId);
-            if (existing != null)
-            {
-                existing.DateOfBirth = info.DateOfBirth;
-                existing.Anniversary = info.Anniversary;
-                existing.Spouse = info.Spouse;
-                existing.Children = info.Children;
-                existing.Education = info.Education;
-                existing.Hobbies = info.Hobbies;
-                existing.Achievements = info.Achievements;
-                existing.PersonalNotes = info.PersonalNotes;
-                existing.LinkedIn = info.LinkedIn;
-                existing.Twitter = info.Twitter;
-                existing.UpdatedAt = DateTime.UtcNow;
-                _context.Entry(existing).State = EntityState.Modified;
-            }
-            else
-            {
-                info.CreatedAt = DateTime.UtcNow;
-                _context.ContactPersonalInfos.Add(info);
-            }
-
             try
             {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateException)
-            {
-                if (!ContactExists(contactId)) return NotFound();
-                throw;
-            }
+                var existing = await _context.ContactPersonalInfos.FirstOrDefaultAsync(p => p.ContactId == contactId);
+                if (existing != null)
+                {
+                    existing.DateOfBirth = info.DateOfBirth;
+                    existing.Anniversary = info.Anniversary;
+                    existing.Spouse = info.Spouse;
+                    existing.Children = info.Children;
+                    existing.Education = info.Education;
+                    existing.Hobbies = info.Hobbies;
+                    existing.Achievements = info.Achievements;
+                    existing.PersonalNotes = info.PersonalNotes;
+                    existing.LinkedIn = info.LinkedIn;
+                    existing.Twitter = info.Twitter;
+                    existing.UpdatedAt = DateTime.UtcNow;
+                    _context.Entry(existing).State = EntityState.Modified;
+                }
+                else
+                {
+                    info.CreatedAt = DateTime.UtcNow;
+                    _context.ContactPersonalInfos.Add(info);
+                }
 
-            return NoContent();
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateException)
+                {
+                    if (!ContactExists(contactId)) return NotFound();
+                    throw;
+                }
+
+                return NoContent();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating personal info for contact {id}", contactId);
+                return StatusCode(500, new { message = ex.Message });
+            }
         }
 
         // =============================================
@@ -571,12 +673,21 @@ namespace CRM.Api.Controllers
         [HttpGet("{contactId}/webinfo")]
         public async Task<ActionResult<ContactWebInfo>> GetContactWebInfo(int contactId)
         {
-            var info = await _context.ContactWebInfos
-                .Include(w => w.CustomLinks)
-                .FirstOrDefaultAsync(w => w.ContactId == contactId);
-                
-            if (info == null) return NotFound();
-            return info;
+            try
+            {
+                var info = await _context.ContactWebInfos
+                    .Include(w => w.CustomLinks)
+                    .FirstOrDefaultAsync(w => w.ContactId == contactId);
+                    
+                // Return null instead of 404 to avoid console errors for optional data
+                if (info == null) return Ok(null);
+                return info;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting web info for contact {id}", contactId);
+                return StatusCode(500, new { message = ex.Message });
+            }
         }
 
         // PUT: api/contacts/5/webinfo
@@ -634,9 +745,105 @@ namespace CRM.Api.Controllers
             return NoContent();
         }
 
+        // =============================================
+        // MERGE CONTACTS (New)
+        // =============================================
+
+        [HttpPost("merge")]
+        public async Task<IActionResult> MergeContacts([FromBody] MergeContactsRequestDto request)
+        {
+            if (request.SourceContactIds == null || !request.SourceContactIds.Any())
+                return BadRequest("No source contacts specified.");
+
+            if (request.SourceContactIds.Contains(request.TargetContactId))
+                return BadRequest("Target contact cannot be one of the source contacts.");
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                var target = await _context.Contacts
+                    .Include(c => c.ContactEmails)
+                    .Include(c => c.ContactAddresses)
+                    .FirstOrDefaultAsync(c => c.Id == request.TargetContactId);
+
+                if (target == null) return NotFound($"Target contact {request.TargetContactId} not found.");
+
+                var sources = await _context.Contacts
+                    .Include(c => c.ContactEmails)
+                    .Include(c => c.ContactAddresses)
+                    .Where(c => request.SourceContactIds.Contains(c.Id))
+                    .ToListAsync();
+
+                if (sources.Count != request.SourceContactIds.Count)
+                    return BadRequest("Some source contacts were not found.");
+
+                foreach (var source in sources)
+                {
+                    // 1. Move Opportunities
+                    var opps = await _context.Opportunities.Where(o => o.ContactId == source.Id).ToListAsync();
+                    foreach (var o in opps) o.ContactId = target.Id;
+
+                    // 2. Move Activities
+                    var activities = await _context.Activities.Where(a => a.ContactId == source.Id).ToListAsync();
+                    foreach (var a in activities) a.ContactId = target.Id;
+
+                    // 3. Move/Merge Emails
+                    foreach (var email in source.ContactEmails)
+                    {
+                        // Check if email already exists in target
+                        if (!target.ContactEmails.Any(e => e.Email.Equals(email.Email, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            email.ContactId = target.Id;
+                            email.IsPrimary = false; // Ensure moved emails are secondary
+                            _context.Entry(email).State = EntityState.Modified;
+                        }
+                        else
+                        {
+                            // Duplicate email, will be deleted with source or we can detach 
+                            // Easier to let it be deleted cascade if configured, but here context tracks it.
+                            // We need to explicitly handle it if we are moving relationships.
+                            // If we don't move it, it gets deleted with Source.
+                        }
+                    }
+
+                    // 4. Move/Merge Addresses
+                    foreach (var addr in source.ContactAddresses)
+                    {
+                        addr.ContactId = target.Id;
+                        addr.IsPrimary = false;
+                        _context.Entry(addr).State = EntityState.Modified;
+                    }
+
+                    // 5. Fill Empty Target Fields from Source (Basic)
+                    if (string.IsNullOrEmpty(target.JobTitle) && !string.IsNullOrEmpty(source.JobTitle))
+                        target.JobTitle = source.JobTitle;
+                    if (string.IsNullOrEmpty(target.Phone) && !string.IsNullOrEmpty(source.Phone))
+                        target.Phone = source.Phone;
+                    if (string.IsNullOrEmpty(target.MobilePhone) && !string.IsNullOrEmpty(source.MobilePhone))
+                        target.MobilePhone = source.MobilePhone;
+                }
+
+                await _context.SaveChangesAsync();
+
+                // 6. Delete Sources
+                _context.Contacts.RemoveRange(sources);
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                return Ok(new { message = $"Successfully merged {sources.Count} contacts into {target.FirstName} {target.LastName}" });
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return BadRequest($"Merge failed: {ex.Message}");
+            }
+        }
+
         private bool ContactExists(int id)
         {
             return _context.Contacts.Any(e => e.Id == id);
         }
     }
 }
+

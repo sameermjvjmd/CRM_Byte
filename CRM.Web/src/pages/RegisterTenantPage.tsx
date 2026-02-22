@@ -208,10 +208,10 @@ const RegisterTenantPage = () => {
                 <div className="text-center mb-8">
                     <div className="inline-flex items-center gap-3">
                         <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                            <span className="text-white font-bold text-xl">Nx</span>
+                            <span className="text-white font-bold text-xl">Re</span>
                         </div>
                         <div className="text-left">
-                            <h1 className="text-2xl font-black text-white tracking-tight">NEXUS CRM</h1>
+                            <h1 className="text-2xl font-black text-white tracking-tight">RELAVO CRM</h1>
                             <p className="text-indigo-300 text-sm">Start your journey</p>
                         </div>
                     </div>
@@ -289,7 +289,7 @@ const RegisterTenantPage = () => {
                                             {!isCheckingSubdomain && subdomainAvailable === false && <AlertCircle className="w-5 h-5 text-red-500" />}
                                         </div>
                                     </div>
-                                    <span className="text-slate-400 text-sm">.bytesymphony.in</span>
+                                    <span className="text-slate-400 text-sm">.relavocrm.com</span>
                                 </div>
                                 {subdomainMessage && (
                                     <p className={`text-sm mt-2 ${subdomainAvailable ? 'text-green-400' : 'text-red-400'}`}>
@@ -460,7 +460,7 @@ const RegisterTenantPage = () => {
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-slate-400">Subdomain</span>
-                                    <span className="text-white font-medium">{subdomain}.bytesymphony.in</span>
+                                    <span className="text-white font-medium">{subdomain}.relavocrm.com</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-slate-400">Admin</span>
@@ -522,18 +522,18 @@ const RegisterTenantPage = () => {
                         <div className="bg-slate-800/50 rounded-xl p-4 mb-6">
                             <p className="text-slate-400 text-sm mb-2">Your CRM is available at:</p>
                             <a
-                                href={`https://${subdomain}.bytesymphony.in`}
+                                href={`https://${subdomain}.relavocrm.com`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-xl font-bold text-indigo-400 hover:text-indigo-300 transition-colors"
                             >
-                                {subdomain}.bytesymphony.in
+                                {subdomain}.relavocrm.com
                             </a>
                         </div>
 
                         <div className="space-y-3">
                             <a
-                                href={`https://${subdomain}.bytesymphony.in`}
+                                href={`https://${subdomain}.relavocrm.com`}
                                 className="block w-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold py-3.5 rounded-xl hover:shadow-lg hover:shadow-indigo-500/30 transition-all"
                             >
                                 Go to Your CRM →

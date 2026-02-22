@@ -5,10 +5,12 @@ using Microsoft.EntityFrameworkCore;
 using CRM.Api.Data;
 using CRM.Api.Models.Marketing;
 using CRM.Api.DTOs.Marketing;
+using System.Text.Json;
 using System.Security.Claims;
 
 namespace CRM.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class MarketingController : ControllerBase
@@ -304,37 +306,7 @@ namespace CRM.Api.Controllers
             return NoContent();
         }
 
-        [HttpGet("campaigns/{id}/analytics")]
-        public async Task<ActionResult<CampaignAnalyticsDto>> GetCampaignAnalytics(int id)
-        {
-            var campaign = await _context.MarketingCampaigns.FindAsync(id);
-            if (campaign == null) return NotFound();
 
-            var recipients = await _context.CampaignRecipients
-                .Where(r => r.CampaignId == id)
-                .ToListAsync();
-
-            var analytics = new CampaignAnalyticsDto
-            {
-                CampaignId = id,
-                CampaignName = campaign.Name,
-                TotalRecipients = campaign.RecipientCount,
-                Sent = recipients.Count(r => r.SentAt.HasValue),
-                Delivered = recipients.Count(r => r.DeliveredAt.HasValue),
-                Opened = recipients.Count(r => r.OpenCount > 0),
-                Clicked = recipients.Count(r => r.ClickCount > 0),
-                Bounced = recipients.Count(r => r.Status == "Bounced"),
-                Unsubscribed = recipients.Count(r => r.Status == "Unsubscribed"),
-                DeliveryRate = campaign.SentCount > 0 ? (double)campaign.DeliveredCount / campaign.SentCount * 100 : 0,
-                OpenRate = campaign.SentCount > 0 ? (double)campaign.UniqueOpenCount / campaign.SentCount * 100 : 0,
-                ClickRate = campaign.SentCount > 0 ? (double)campaign.UniqueClickCount / campaign.SentCount * 100 : 0,
-                ClickToOpenRate = campaign.UniqueOpenCount > 0 ? (double)campaign.UniqueClickCount / campaign.UniqueOpenCount * 100 : 0,
-                BounceRate = campaign.SentCount > 0 ? (double)campaign.BounceCount / campaign.SentCount * 100 : 0,
-                UnsubscribeRate = campaign.SentCount > 0 ? (double)campaign.UnsubscribeCount / campaign.SentCount * 100 : 0
-            };
-
-            return Ok(analytics);
-        }
 
         // =============================================
         // MARKETING LISTS
@@ -797,10 +769,96 @@ namespace CRM.Api.Controllers
                     .OrderByDescending(c => c.CreatedAt)
                     .Take(5)
                     .Select(c => MapToDto(c))
-                    .ToList()
+                    .ToList(),
+                TotalLandingPageViews = await _context.LandingPages.SumAsync(p => p.VisitCount),
+                TotalLandingPageSubmissions = await _context.LandingPages.SumAsync(p => p.SubmissionCount),
+                LandingPageConversionRate = await _context.LandingPages.SumAsync(p => p.VisitCount) > 0 
+                    ? (double)await _context.LandingPages.SumAsync(p => p.SubmissionCount) / await _context.LandingPages.SumAsync(p => p.VisitCount) * 100 
+                    : 0
             };
 
             return Ok(dashboard);
+        }
+
+        [HttpGet("campaigns/{id}/analytics")]
+        public async Task<ActionResult<CampaignAnalyticsDto>> GetCampaignAnalytics(int id)
+        {
+            var campaign = await _context.MarketingCampaigns
+                .Include(c => c.Recipients)
+                .FirstOrDefaultAsync(c => c.Id == id);
+
+            if (campaign == null) return NotFound();
+
+            var recipients = await _context.CampaignRecipients.Where(r => r.CampaignId == id).ToListAsync();
+            
+            var analytics = new CampaignAnalyticsDto
+            {
+                CampaignId = campaign.Id,
+                CampaignName = campaign.Name,
+                TotalRecipients = campaign.RecipientCount,
+                Sent = campaign.SentCount,
+                Delivered = campaign.DeliveredCount > 0 ? campaign.DeliveredCount : campaign.SentCount, // Fallback if not tracked
+                Opened = campaign.UniqueOpenCount,
+                Clicked = campaign.UniqueClickCount,
+                Bounced = campaign.BounceCount,
+                Unsubscribed = campaign.UnsubscribeCount,
+                
+                OpenRate = campaign.SentCount > 0 ? (double)campaign.UniqueOpenCount / campaign.SentCount * 100 : 0,
+                ClickRate = campaign.SentCount > 0 ? (double)campaign.UniqueClickCount / campaign.SentCount * 100 : 0,
+                ClickToOpenRate = campaign.UniqueOpenCount > 0 ? (double)campaign.UniqueClickCount / campaign.UniqueOpenCount * 100 : 0,
+                BounceRate = campaign.SentCount > 0 ? (double)campaign.BounceCount / campaign.SentCount * 100 : 0,
+                UnsubscribeRate = campaign.SentCount > 0 ? (double)campaign.UnsubscribeCount / campaign.SentCount * 100 : 0,
+                DeliveryRate = campaign.SentCount > 0 ? (double)(campaign.SentCount - campaign.BounceCount) / campaign.SentCount * 100 : 100,
+
+                // Timeline Data
+                OpensOverTime = recipients
+                    .Where(r => r.FirstOpenedAt != null)
+                    .GroupBy(r => r.FirstOpenedAt!.Value.Date)
+                    .Select(g => new TimelineDataPoint { Timestamp = g.Key, Count = g.Count() })
+                    .OrderBy(p => p.Timestamp)
+                    .ToList(),
+
+                ClicksOverTime = recipients
+                    .Where(r => r.FirstClickedAt != null)
+                    .GroupBy(r => r.FirstClickedAt!.Value.Date)
+                    .Select(g => new TimelineDataPoint { Timestamp = g.Key, Count = g.Count() })
+                    .OrderBy(p => p.Timestamp)
+                    .ToList(),
+
+                // Link Analytics
+                TopLinks = recipients
+                    .Where(r => !string.IsNullOrEmpty(r.ClickedLinks))
+                    .SelectMany(r => JsonSerializer.Deserialize<List<string>>(r.ClickedLinks!) ?? new List<string>())
+                    .GroupBy(url => url)
+                    .Select(g => new LinkStats { Url = g.Key, ClickCount = g.Count(), UniqueClicks = g.Distinct().Count() })
+                    .OrderByDescending(l => l.ClickCount)
+                    .Take(10)
+                    .ToList()
+            };
+
+            // If Drip Campaign, fetch step stats
+            if (campaign.Type == "Drip")
+            {
+                var steps = await _context.CampaignSteps
+                    .Where(s => s.CampaignId == id)
+                    .OrderBy(s => s.OrderIndex)
+                    .ToListAsync();
+
+                analytics.StepAnalytics = steps.Select(s => new CampaignStepAnalyticsDto
+                {
+                    StepId = s.Id,
+                    StepName = s.Name,
+                    OrderIndex = s.OrderIndex,
+                    Subject = s.Subject,
+                    Sent = s.SentCount,
+                    Opened = s.OpenCount,
+                    Clicked = s.ClickCount,
+                    OpenRate = s.SentCount > 0 ? (double)s.OpenCount / s.SentCount * 100 : 0,
+                    ClickRate = s.SentCount > 0 ? (double)s.ClickCount / s.SentCount * 100 : 0
+                }).ToList();
+            }
+
+            return Ok(analytics);
         }
 
         [HttpGet("stats")]
@@ -826,6 +884,80 @@ namespace CRM.Api.Controllers
         }
 
         // =============================================
+        // LEAD ASSIGNMENT RULES
+        // =============================================
+
+        [HttpGet("lead-assignment-rules")]
+        public async Task<ActionResult<IEnumerable<object>>> GetLeadAssignmentRules()
+        {
+            var rules = await _context.LeadAssignmentRules
+                .OrderBy(r => r.Priority)
+                .ToListAsync();
+
+            var result = new List<object>();
+            foreach (var rule in rules)
+            {
+                var userIds = JsonSerializer.Deserialize<List<int>>(rule.AssignToUserIds) ?? new List<int>();
+                var users = await _context.Users
+                    .Where(u => userIds.Contains(u.Id))
+                    .Select(u => u.FullName ?? u.Email)
+                    .ToListAsync();
+
+                result.Add(new
+                {
+                    rule.Id,
+                    rule.Name,
+                    rule.IsActive,
+                    rule.Priority,
+                    rule.AssignmentType,
+                    rule.Criteria,
+                    AssignToUserIds = userIds,
+                    AssignToUsers = users
+                });
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("lead-assignment-rules")]
+        public async Task<ActionResult> CreateLeadAssignmentRule([FromBody] LeadAssignmentRule rule)
+        {
+            rule.CreatedAt = DateTime.UtcNow;
+            _context.LeadAssignmentRules.Add(rule);
+            await _context.SaveChangesAsync();
+            return Ok(rule);
+        }
+
+        [HttpPut("lead-assignment-rules/{id}")]
+        public async Task<IActionResult> UpdateLeadAssignmentRule(int id, [FromBody] LeadAssignmentRule rule)
+        {
+            var existing = await _context.LeadAssignmentRules.FindAsync(id);
+            if (existing == null) return NotFound();
+
+            existing.Name = rule.Name;
+            existing.IsActive = rule.IsActive;
+            existing.Priority = rule.Priority;
+            existing.AssignmentType = rule.AssignmentType;
+            existing.Criteria = rule.Criteria;
+            existing.AssignToUserIds = rule.AssignToUserIds;
+            existing.LastModifiedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
+        [HttpDelete("lead-assignment-rules/{id}")]
+        public async Task<IActionResult> DeleteLeadAssignmentRule(int id)
+        {
+            var rule = await _context.LeadAssignmentRules.FindAsync(id);
+            if (rule == null) return NotFound();
+
+            _context.LeadAssignmentRules.Remove(rule);
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
+        // =============================================
         // HELPER METHODS
         // =============================================
 
@@ -845,6 +977,9 @@ namespace CRM.Api.Controllers
                 CompletedAt = c.CompletedAt,
                 MarketingListId = c.MarketingListId,
                 MarketingListName = c.MarketingList?.Name,
+                TemplateId = c.TemplateId,
+                HtmlContent = c.HtmlContent,
+                PlainTextContent = c.PlainTextContent,
                 RecipientCount = c.RecipientCount,
                 SentCount = c.SentCount,
                 OpenCount = c.OpenCount,
@@ -891,3 +1026,4 @@ namespace CRM.Api.Controllers
         public string? Reason { get; set; }
     }
 }
+

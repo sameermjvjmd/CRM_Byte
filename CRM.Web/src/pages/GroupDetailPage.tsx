@@ -216,7 +216,7 @@ const GroupDetailPage = () => {
                                     </div>
 
                                     <div className="overflow-x-auto">
-                                        <table className="w-full text-left border-collapse act-table">
+                                        <table className="w-full text-left border-collapse crm-table">
                                             <thead className="bg-slate-50/80 sticky top-0 backdrop-blur-sm">
                                                 <tr>
                                                     <th className="px-6 py-3 w-10">

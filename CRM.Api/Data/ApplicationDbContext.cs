@@ -4,7 +4,8 @@ using CRM.Api.Models.Auth;
 using CRM.Api.Models.Email;
 using CRM.Api.Models.Marketing;
 using CRM.Api.Models.Reporting;
-
+using NewFields = CRM.Api.Models.CustomFields;
+using CRM.Api.Models.Inventory;
 namespace CRM.Api.Data
 {
     public class ApplicationDbContext : DbContext
@@ -13,6 +14,14 @@ namespace CRM.Api.Data
             : base(options)
         {
         }
+
+        public DbSet<Models.Integrations.TenantIntegrationSettings> TenantIntegrationSettings { get; set; }
+        public DbSet<Models.Integrations.UserIntegration> UserIntegrations { get; set; }
+        public DbSet<Models.Integrations.ContactSyncMapping> ContactSyncMappings { get; set; }
+        public DbSet<Models.Integrations.CalendarSyncMapping> CalendarSyncMappings { get; set; }
+        public DbSet<Models.Integrations.SyncedEmail> SyncedEmails { get; set; }
+
+        public DbSet<Article> Articles { get; set; }
 
         public DbSet<Contact> Contacts { get; set; }
         public DbSet<Company> Companies { get; set; }
@@ -24,6 +33,11 @@ namespace CRM.Api.Data
         public DbSet<Document> Documents { get; set; }
         public DbSet<SavedSearch> SavedSearches { get; set; }
         
+        // Search & Filtering (Module 9)
+        public DbSet<Models.Search.SavedSearch> SearchSavedSearches { get; set; }
+        public DbSet<Models.Search.SearchHistory> SearchHistories { get; set; }
+        public DbSet<Models.Search.FilterPreset> FilterPresets { get; set; }
+        
         // Marketing Automation (Module 7)
         public DbSet<MarketingCampaign> MarketingCampaigns { get; set; }
         public DbSet<MarketingList> MarketingLists { get; set; }
@@ -33,6 +47,7 @@ namespace CRM.Api.Data
         public DbSet<CampaignStepExecutionLog> CampaignStepExecutionLogs { get; set; }
         public DbSet<SuppressionEntry> SuppressionEntries { get; set; }
         public DbSet<LeadScoringRule> LeadScoringRules { get; set; }
+        public DbSet<LeadAssignmentRule> LeadAssignmentRules { get; set; }
         
         // Landing Pages (Module 7.3)
         public DbSet<LandingPage> LandingPages { get; set; }
@@ -41,8 +56,14 @@ namespace CRM.Api.Data
         
         // Reporting & Analytics (Module 8)
         public DbSet<SavedReport> SavedReports { get; set; }
+        public DbSet<ScheduledReport> ScheduledReports { get; set; }
         public DbSet<ReportExecutionLog> ReportExecutionLogs { get; set; }
         
+        // Accounting (Module 10)
+        public DbSet<Models.Accounting.Invoice> Invoices { get; set; }
+        public DbSet<Models.Accounting.Subscription> Subscriptions { get; set; }
+        public DbSet<Models.Accounting.Payment> Payments { get; set; }
+
         // New tab-related entities
         public DbSet<ContactPersonalInfo> ContactPersonalInfos { get; set; }
         public DbSet<ContactWebInfo> ContactWebInfos { get; set; }
@@ -53,6 +74,12 @@ namespace CRM.Api.Data
         public DbSet<ContactEmail> ContactEmails { get; set; }
         public DbSet<ContactAddress> ContactAddresses { get; set; }
 
+        // Week 4: Relationships & Secondary Contacts
+        public DbSet<ContactRelationship> ContactRelationships { get; set; }
+        public DbSet<SecondaryContact> SecondaryContacts { get; set; }
+        public DbSet<ContactReminder> ContactReminders { get; set; }
+
+
         // Email-related entities (Week 11-12)
         public DbSet<EmailTemplate> EmailTemplates { get; set; }
         public DbSet<EmailSignature> EmailSignatures { get; set; }
@@ -61,6 +88,9 @@ namespace CRM.Api.Data
         public DbSet<EmailAttachment> EmailAttachments { get; set; }
         public DbSet<ScheduledEmail> ScheduledEmails { get; set; }
 
+        // Document Templates
+        public DbSet<Models.Documents.WordTemplate> WordTemplates { get; set; }
+
         // Pipeline enhancement entities (Week 13-14)
         public DbSet<StageHistory> StageHistories { get; set; }
         public DbSet<OpportunityProduct> OpportunityProducts { get; set; }
@@ -68,15 +98,27 @@ namespace CRM.Api.Data
         // Product Catalog (Week 15-16)
         public DbSet<Product> Products { get; set; }
         public DbSet<Quote> Quotes { get; set; }
+        public DbSet<QuoteTemplate> QuoteTemplates { get; set; }
         public DbSet<QuoteLineItem> QuoteLineItems { get; set; }
+        public DbSet<SalesQuota> SalesQuotas { get; set; }
 
+        // Advanced Inventory & Fulfilment
+        public DbSet<Warehouse> Warehouses { get; set; }
+        public DbSet<ProductWarehouseStock> ProductWarehouseStocks { get; set; }
+        public DbSet<PurchaseOrder> PurchaseOrders { get; set; }
+        public DbSet<PurchaseOrderItem> PurchaseOrderItems { get; set; }
+        public DbSet<StockAdjustment> StockAdjustments { get; set; }
         // Workflow Automation (Week 16)
         public DbSet<WorkflowRule> WorkflowRules { get; set; }
         public DbSet<WorkflowExecutionLog> WorkflowExecutionLogs { get; set; }
 
-        // Custom Fields (Week 17)
+        // Custom Fields (Week 17) - Legacy
         public DbSet<CustomFieldDefinition> CustomFieldDefinitions { get; set; }
         public DbSet<CustomFieldValue> CustomFieldValues { get; set; }
+
+        // New Custom Fields System (SaaS)
+        public DbSet<NewFields.CustomField> AppCustomFields { get; set; }
+        public DbSet<NewFields.CustomFieldValue> AppCustomFieldValues { get; set; }
 
 
         // Tenant Email Configuration (SaaS)
@@ -90,10 +132,29 @@ namespace CRM.Api.Data
         public DbSet<UserRole> UserRoles { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
 
+        // External Integrations (Week 23-24)
+        public DbSet<Webhook> Webhooks { get; set; }
+        public DbSet<WebhookLog> WebhookLogs { get; set; }
+
+        // Helpdesk / Support Tickets
+        public DbSet<Ticket> Tickets { get; set; }
+        public DbSet<TicketComment> TicketComments { get; set; }
+
+        // Audit Logging (Week 15)
+        public DbSet<AuditLog> AuditLogs { get; set; }
+
+
+        // Custom Tables (Dynamic Entities)
+        public DbSet<CustomEntity> CustomEntities { get; set; }
+        public DbSet<CustomTableField> CustomTableFields { get; set; }
+        public DbSet<CustomTableRecord> CustomTableRecords { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            // Ignore ghost entity that causes migration errors
+            modelBuilder.Ignore("StockDetails");
 
             // ========== RELATIONSHIP CONFIGURATIONS ==========
             
@@ -131,6 +192,33 @@ namespace CRM.Api.Data
                 .HasOne(f => f.Contact)
                 .WithMany()
                 .HasForeignKey(f => f.ContactId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Week 4: Contact Relationships Configuration
+            modelBuilder.Entity<ContactRelationship>()
+                .HasOne(r => r.Contact)
+                .WithMany()
+                .HasForeignKey(r => r.ContactId)
+                .OnDelete(DeleteBehavior.Restrict); // Prevent cascade to avoid cycles
+
+            modelBuilder.Entity<ContactRelationship>()
+                .HasOne(r => r.RelatedContact)
+                .WithMany()
+                .HasForeignKey(r => r.RelatedContactId)
+                .OnDelete(DeleteBehavior.Restrict); // Prevent cascade to avoid cycles
+
+            // Secondary Contacts - Cascade is fine here as it is a direct child
+            modelBuilder.Entity<SecondaryContact>()
+                .HasOne(s => s.PrimaryContact)
+                .WithMany()
+                .HasForeignKey(s => s.PrimaryContactId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Contact Reminders - Cascade is fine
+            modelBuilder.Entity<ContactReminder>()
+                .HasOne(r => r.Contact)
+                .WithMany()
+                .HasForeignKey(r => r.ContactId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             // ========== SEED DATA ==========
@@ -241,6 +329,19 @@ namespace CRM.Api.Data
                 .HasForeignKey<EmailTracking>(t => t.SentEmailId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // Custom Tables Configuration
+            modelBuilder.Entity<CustomTableField>()
+                .HasOne(f => f.CustomEntity)
+                .WithMany(e => e.Fields)
+                .HasForeignKey(f => f.CustomEntityId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<CustomTableRecord>()
+                .HasOne(r => r.CustomEntity)
+                .WithMany(e => e.Records)
+                .HasForeignKey(r => r.CustomEntityId)
+                .OnDelete(DeleteBehavior.Cascade);
+
             // ========== AUTH ENTITY CONFIGURATIONS ==========
             
             // RolePermission - composite key
@@ -278,7 +379,7 @@ namespace CRM.Api.Data
                 .HasForeignKey(rt => rt.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // TenantUser
+            // TenantUser mapping
             modelBuilder.Entity<TenantUser>()
                 .HasIndex(u => u.Email).IsUnique();
 
@@ -410,6 +511,48 @@ namespace CRM.Api.Data
                 new UserRole { UserId = 1, RoleId = 1, AssignedAt = new DateTime(2026, 1, 1) }
             );
 
+
+            // ========== COLUMN TYPES CONFIGURATIONS ==========
+            modelBuilder.Entity<ContactAddress>(entity =>
+            {
+                entity.Property(e => e.Latitude).HasPrecision(18, 10);
+                entity.Property(e => e.Longitude).HasPrecision(18, 10);
+            });
+
+            modelBuilder.Entity<CustomFieldValue>(entity =>
+            {
+                entity.Property(e => e.ValueNum).HasPrecision(18, 4);
+            });
+
+            // New Custom Fields System Precision
+            modelBuilder.Entity<NewFields.CustomFieldValue>(entity =>
+            {
+                entity.Property(e => e.NumberValue).HasPrecision(18, 4);
+            });
+
+            // Quotes and products precision
+            modelBuilder.Entity<Quote>(entity =>
+            {
+                entity.Property(e => e.Subtotal).HasPrecision(18, 2);
+                entity.Property(e => e.DiscountPercent).HasPrecision(5, 2);
+                entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
+                entity.Property(e => e.TaxAmount).HasPrecision(18, 2);
+                entity.Property(e => e.ShippingAmount).HasPrecision(18, 2);
+                entity.Property(e => e.Total).HasPrecision(18, 2);
+            });
+
+            modelBuilder.Entity<QuoteLineItem>(entity =>
+            {
+                entity.Property(e => e.Quantity).HasPrecision(18, 4);
+                entity.Property(e => e.UnitPrice).HasPrecision(18, 2);
+                entity.Property(e => e.Cost).HasPrecision(18, 2);
+                entity.Property(e => e.DiscountPercent).HasPrecision(5, 2);
+                entity.Property(e => e.DiscountAmount).HasPrecision(18, 2);
+                entity.Property(e => e.TaxRate).HasPrecision(5, 2);
+                entity.Property(e => e.TaxAmount).HasPrecision(18, 2);
+                entity.Property(e => e.LineTotal).HasPrecision(18, 2);
+                entity.Property(e => e.LineTotalWithTax).HasPrecision(18, 2);
+            });
         }
     }
 }

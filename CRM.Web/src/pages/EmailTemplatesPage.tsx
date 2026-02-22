@@ -114,7 +114,7 @@ const EmailTemplatesPage: React.FC = () => {
                         </div>
                     </div>
 
-                    <table className="w-full text-left border-collapse act-table">
+                    <table className="w-full text-left border-collapse crm-table">
                         <thead>
                             <tr>
                                 <th className="px-6 py-4">Name</th>

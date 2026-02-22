@@ -1,19 +1,27 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CRM.Api.Data;
 using CRM.Api.Models;
+using CRM.Api.Services.Integrations;
+using Microsoft.Extensions.Logging;
 
 namespace CRM.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/[controller]")]
     public class ActivitiesController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+        private readonly IO365CalendarService _calendarService;
+        private readonly ILogger<ActivitiesController> _logger;
 
-        public ActivitiesController(ApplicationDbContext context)
+        public ActivitiesController(ApplicationDbContext context, IO365CalendarService calendarService, ILogger<ActivitiesController> logger)
         {
             _context = context;
+            _calendarService = calendarService;
+            _logger = logger;
         }
 
         // GET: api/activities
@@ -126,6 +134,20 @@ namespace CRM.Api.Controllers
                 await _context.SaveChangesAsync();
             }
 
+            // Sync to O365
+            try
+            {
+                var idClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+                if (idClaim != null && int.TryParse(idClaim.Value, out int userId))
+                {
+                    await _calendarService.CreateEventAsync(activity.Id, userId);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to auto-sync new activity {Id} to O365", activity.Id);
+            }
+
             return CreatedAtAction(nameof(GetActivity), new { id = activity.Id }, activity);
         }
 
@@ -163,6 +185,20 @@ namespace CRM.Api.Controllers
                     };
                     _context.HistoryItems.Add(history);
                     await _context.SaveChangesAsync();
+                }
+
+                // Sync to O365
+                try
+                {
+                    var idClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+                    if (idClaim != null && int.TryParse(idClaim.Value, out int userId))
+                    {
+                        await _calendarService.UpdateEventAsync(id, userId);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to auto-sync updated activity {Id} to O365", id);
                 }
             }
             catch (DbUpdateConcurrencyException)
@@ -204,6 +240,20 @@ namespace CRM.Api.Controllers
 
             await _context.SaveChangesAsync();
 
+            // Sync to O365
+            try
+            {
+                var idClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+                if (idClaim != null && int.TryParse(idClaim.Value, out int userId))
+                {
+                    await _calendarService.UpdateEventAsync(id, userId);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to auto-sync completed activity {Id} to O365", id);
+            }
+
             return Ok(activity);
         }
 
@@ -214,16 +264,36 @@ namespace CRM.Api.Controllers
             var activity = await _context.Activities.FindAsync(id);
             if (activity == null) return NotFound();
 
+            var idClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+            int? syncUserId = null;
+            if (idClaim != null && int.TryParse(idClaim.Value, out int uid)) syncUserId = uid;
+
             if (deleteSeries && activity.SeriesId.HasValue)
             {
                 // Delete all activities in the series
                 var seriesActivities = await _context.Activities
                     .Where(a => a.SeriesId == activity.SeriesId || a.Id == activity.SeriesId)
                     .ToListAsync();
+                
+                // Sync deletions to O365
+                if (syncUserId.HasValue)
+                {
+                    foreach (var sa in seriesActivities)
+                    {
+                        try { await _calendarService.DeleteEventAsync(sa.Id, syncUserId.Value); } catch { /* ignore */ }
+                    }
+                }
+
                 _context.Activities.RemoveRange(seriesActivities);
             }
             else
             {
+                // Sync deletion to O365
+                if (syncUserId.HasValue)
+                {
+                    try { await _calendarService.DeleteEventAsync(id, syncUserId.Value); } catch { /* ignore */ }
+                }
+
                 _context.Activities.Remove(activity);
             }
 
@@ -334,6 +404,30 @@ namespace CRM.Api.Controllers
             return Ok(stats);
         }
 
+        // GET: api/activities/stats/contact/5
+        [HttpGet("stats/contact/{contactId}")]
+        public async Task<ActionResult<object>> GetContactActivityStats(int contactId)
+        {
+            // Use HistoryItems for stats to reflect past interactions
+            var history = await _context.HistoryItems
+                .Where(h => h.ContactId == contactId)
+                .ToListAsync();
+
+            var stats = new
+            {
+                ContactId = contactId,
+                TotalActivities = history.Count,
+                EmailCount = history.Count(h => h.Type == ActivityTypes.Email),
+                CallAttemptCount = history.Count(h => h.Type == ActivityTypes.CallAttempt || (h.Type == ActivityTypes.Call && h.Result == ActivityResults.Attempted)),
+                CallReachedCount = history.Count(h => h.Type == ActivityTypes.CallReached || (h.Type == ActivityTypes.Call && (h.Result == ActivityResults.Completed || h.Result == "Reached"))),
+                MeetingCount = history.Count(h => h.Type == ActivityTypes.Meeting || h.Type == ActivityTypes.Appointment),
+                LetterSentCount = history.Count(h => h.Type == ActivityTypes.Letter),
+                LastActivityDate = history.OrderByDescending(h => h.Date).FirstOrDefault()?.Date
+            };
+
+            return Ok(stats);
+        }
+
         // GET: api/activities/types
         [HttpGet("types")]
         public ActionResult<object> GetActivityTypes()
@@ -422,3 +516,4 @@ namespace CRM.Api.Controllers
         public string? Outcome { get; set; }
     }
 }
+

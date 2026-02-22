@@ -6,6 +6,7 @@ import {
     Users, Building2, Briefcase, Calendar, FileText,
     ChevronRight, MoreVertical, TestTube, BarChart3
 } from 'lucide-react';
+import WorkflowEditor from '../components/workflows/WorkflowEditor';
 
 interface WorkflowRule {
     id: number;
@@ -42,6 +43,7 @@ const triggerConfig: Record<string, { label: string; icon: any; color: string }>
     OnFieldChange: { label: 'Field Change', icon: Edit, color: 'text-purple-600' },
     OnStageChange: { label: 'Stage Change', icon: ChevronRight, color: 'text-orange-600' },
     OnSchedule: { label: 'Scheduled', icon: Calendar, color: 'text-slate-600' },
+    OnFormSubmission: { label: 'Form Submission', icon: FileText, color: 'text-teal-600' },
 };
 
 const actionConfig: Record<string, { label: string; icon: any; color: string }> = {
@@ -280,8 +282,8 @@ const WorkflowsPage = () => {
                                         <div className="flex items-center gap-3 mb-2">
                                             <h3 className="text-lg font-bold text-slate-900">{workflow.name}</h3>
                                             <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${workflow.isActive
-                                                    ? 'bg-green-100 text-green-700'
-                                                    : 'bg-slate-100 text-slate-500'
+                                                ? 'bg-green-100 text-green-700'
+                                                : 'bg-slate-100 text-slate-500'
                                                 }`}>
                                                 {workflow.isActive ? 'Active' : 'Inactive'}
                                             </span>
@@ -331,8 +333,8 @@ const WorkflowsPage = () => {
                                         <button
                                             onClick={() => handleToggle(workflow.id)}
                                             className={`p-2 rounded-lg transition-colors ${workflow.isActive
-                                                    ? 'hover:bg-orange-100 text-orange-600'
-                                                    : 'hover:bg-green-100 text-green-600'
+                                                ? 'hover:bg-orange-100 text-orange-600'
+                                                : 'hover:bg-green-100 text-green-600'
                                                 }`}
                                             title={workflow.isActive ? 'Deactivate' : 'Activate'}
                                         >
@@ -364,8 +366,9 @@ const WorkflowsPage = () => {
             </div>
 
             {/* Create/Edit Modal */}
+            {/* Create/Edit Modal */}
             {showCreateModal && (
-                <WorkflowModal
+                <WorkflowEditor
                     workflow={editingWorkflow}
                     onClose={() => {
                         setShowCreateModal(false);
@@ -383,199 +386,7 @@ const WorkflowsPage = () => {
     );
 };
 
-// Workflow Create/Edit Modal
-const WorkflowModal = ({
-    workflow,
-    onClose,
-    onSuccess
-}: {
-    workflow: WorkflowRule | null;
-    onClose: () => void;
-    onSuccess: () => void;
-}) => {
-    const [formData, setFormData] = useState({
-        name: workflow?.name || '',
-        description: workflow?.description || '',
-        isActive: workflow?.isActive ?? true,
-        triggerType: workflow?.triggerType || 'OnRecordCreate',
-        entityType: workflow?.entityType || 'Contact',
-        triggerConditions: workflow?.triggerConditions || '',
-        actionType: workflow?.actionType || 'SendEmail',
-        actionParameters: workflow?.actionParameters || '',
-        priority: workflow?.priority || 0,
-        delayMinutes: workflow?.delayMinutes || 0,
-    });
-    const [loading, setLoading] = useState(false);
+// WorkflowModal removed in favor of WorkflowEditor
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!formData.name) {
-            alert('Please enter a workflow name');
-            return;
-        }
-
-        setLoading(true);
-        try {
-            if (workflow) {
-                await api.put(`/workflows/${workflow.id}`, { ...formData, id: workflow.id });
-            } else {
-                await api.post('/workflows', formData);
-            }
-            onSuccess();
-        } catch (error: any) {
-            console.error('Error saving workflow:', error);
-            alert(error.response?.data?.title || 'Failed to save workflow');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
-                <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-                    <h2 className="text-xl font-black text-slate-900">
-                        {workflow ? 'Edit Workflow' : 'Create New Workflow'}
-                    </h2>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-600 text-2xl">×</button>
-                </div>
-
-                <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6">
-                    <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-bold text-slate-600 uppercase mb-1.5">
-                                Workflow Name *
-                            </label>
-                            <input
-                                type="text"
-                                value={formData.name}
-                                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                className="w-full px-4 py-2.5 border border-slate-200 rounded-lg font-medium"
-                                placeholder="e.g., Welcome Email on New Contact"
-                                required
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-bold text-slate-600 uppercase mb-1.5">
-                                Description
-                            </label>
-                            <textarea
-                                value={formData.description}
-                                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                rows={2}
-                                className="w-full px-4 py-2.5 border border-slate-200 rounded-lg font-medium"
-                                placeholder="What does this workflow do?"
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-xs font-bold text-slate-600 uppercase mb-1.5">
-                                    Entity Type
-                                </label>
-                                <select
-                                    value={formData.entityType}
-                                    onChange={(e) => setFormData({ ...formData, entityType: e.target.value })}
-                                    className="w-full px-4 py-2.5 border border-slate-200 rounded-lg font-medium"
-                                >
-                                    {Object.entries(entityConfig).map(([key, val]) => (
-                                        <option key={key} value={key}>{val.label}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-slate-600 uppercase mb-1.5">
-                                    Trigger
-                                </label>
-                                <select
-                                    value={formData.triggerType}
-                                    onChange={(e) => setFormData({ ...formData, triggerType: e.target.value })}
-                                    className="w-full px-4 py-2.5 border border-slate-200 rounded-lg font-medium"
-                                >
-                                    {Object.entries(triggerConfig).map(([key, val]) => (
-                                        <option key={key} value={key}>{val.label}</option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-xs font-bold text-slate-600 uppercase mb-1.5">
-                                    Action
-                                </label>
-                                <select
-                                    value={formData.actionType}
-                                    onChange={(e) => setFormData({ ...formData, actionType: e.target.value })}
-                                    className="w-full px-4 py-2.5 border border-slate-200 rounded-lg font-medium"
-                                >
-                                    {Object.entries(actionConfig).map(([key, val]) => (
-                                        <option key={key} value={key}>{val.label}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-slate-600 uppercase mb-1.5">
-                                    Delay (minutes)
-                                </label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    value={formData.delayMinutes}
-                                    onChange={(e) => setFormData({ ...formData, delayMinutes: parseInt(e.target.value) || 0 })}
-                                    className="w-full px-4 py-2.5 border border-slate-200 rounded-lg font-medium"
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-bold text-slate-600 uppercase mb-1.5">
-                                Action Parameters (JSON)
-                            </label>
-                            <textarea
-                                value={formData.actionParameters}
-                                onChange={(e) => setFormData({ ...formData, actionParameters: e.target.value })}
-                                rows={3}
-                                className="w-full px-4 py-2.5 border border-slate-200 rounded-lg font-mono text-sm"
-                                placeholder='{"templateId": 1, "to": "{Contact.Email}"}'
-                            />
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                id="isActive"
-                                checked={formData.isActive}
-                                onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                                className="w-4 h-4 text-indigo-600 rounded"
-                            />
-                            <label htmlFor="isActive" className="text-sm font-medium text-slate-700">
-                                Activate workflow immediately
-                            </label>
-                        </div>
-                    </div>
-                </form>
-
-                <div className="px-6 py-4 border-t border-slate-200 flex justify-end gap-3 bg-slate-50">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-6 py-2.5 border border-slate-200 rounded-lg font-bold text-slate-600 hover:bg-slate-100"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        onClick={handleSubmit}
-                        disabled={loading}
-                        className="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 disabled:opacity-50"
-                    >
-                        {loading ? 'Saving...' : workflow ? 'Update' : 'Create'}
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-};
 
 export default WorkflowsPage;
