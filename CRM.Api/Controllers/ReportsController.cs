@@ -940,6 +940,68 @@ namespace CRM.Api.Controllers
             return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "activities_export.xlsx");
         }
 
+        private async Task<List<GroupExportDto>> GetGroupsForExport()
+        {
+            var groups = await _context.Groups
+                .Include(g => g.Contacts)
+                .OrderBy(g => g.Name)
+                .ToListAsync();
+
+            return groups.Select(g => new GroupExportDto
+            {
+                Name = g.Name,
+                Description = g.Description,
+                IsDynamic = g.IsDynamic,
+                MemberCount = g.Contacts?.Count ?? 0,
+                CreatedAt = g.CreatedAt
+            }).ToList();
+        }
+
+        [HttpGet("export/groups/csv")]
+        public async Task<IActionResult> ExportGroupsCsv()
+        {
+            var data = await GetGroupsForExport();
+            var csv = new StringBuilder();
+            csv.AppendLine("Name,Description,Type,Member Count,Created At");
+            
+            foreach (var g in data)
+            {
+                csv.AppendLine($"\"{g.Name}\",\"{g.Description?.Replace("\"", "\"\"")}\",\"{(g.IsDynamic ? "Dynamic" : "Static")}\",{g.MemberCount},\"{g.CreatedAt:yyyy-MM-dd}\"");
+            }
+
+            return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", "groups_export.csv");
+        }
+
+        [HttpGet("export/groups/pdf")]
+        public async Task<IActionResult> ExportGroupsPdf()
+        {
+            var data = await GetGroupsForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Groups Report", 
+                Description = "List of all contact groups",
+                Category = "Groups"
+            };
+            
+            var pdfBytes = _pdfExportService.ExportReportToPdf(report, data);
+            return File(pdfBytes, "application/pdf", "groups_export.pdf");
+        }
+
+        [HttpGet("export/groups/excel")]
+        public async Task<IActionResult> ExportGroupsExcel()
+        {
+            var data = await GetGroupsForExport();
+            var report = new SavedReport 
+            { 
+                Name = "Groups Report", 
+                Description = "List of all contact groups",
+                Category = "Groups"
+            };
+            
+            var excelBytes = _excelExportService.ExportReportToExcel(report, data);
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "groups_export.xlsx");
+        }
+
         // =============================================
         // DASHBOARD SUMMARY
         // =============================================
@@ -1029,6 +1091,96 @@ namespace CRM.Api.Controllers
             return NoContent();
         }
 
+
+        // =============================================
+        // SINGLE RECORD EXPORT (Detail View Actions)
+        // =============================================
+
+        [HttpGet("export/contacts/{id}/csv")]
+        public async Task<IActionResult> ExportSingleContactCsv(int id)
+        {
+            var contact = await _context.Contacts.Include(c => c.Company).FirstOrDefaultAsync(c => c.Id == id);
+            if (contact == null) return NotFound();
+
+            var data = new List<ContactExportDto> { new ContactExportDto
+            {
+                FirstName = contact.FirstName,
+                LastName = contact.LastName,
+                Email = contact.Email,
+                Phone = contact.Phone,
+                JobTitle = contact.JobTitle,
+                Company = contact.Company?.Name,
+                Status = contact.Status,
+                CreatedAt = contact.CreatedAt
+            }};
+
+            var csv = new StringBuilder();
+            csv.AppendLine("First Name,Last Name,Email,Phone,Job Title,Company,Status,Created At");
+            foreach (var c in data)
+            {
+                csv.AppendLine($"\"{c.FirstName}\",\"{c.LastName}\",\"{c.Email}\",\"{c.Phone}\",\"{c.JobTitle}\",\"{c.Company}\",\"{c.Status}\",\"{c.CreatedAt:yyyy-MM-dd}\"");
+            }
+
+            return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv", $"contact_{id}_export.csv");
+        }
+
+        [HttpGet("export/contacts/{id}/pdf")]
+        public async Task<IActionResult> ExportSingleContactPdf(int id)
+        {
+            var contact = await _context.Contacts.Include(c => c.Company).FirstOrDefaultAsync(c => c.Id == id);
+            if (contact == null) return NotFound();
+
+            var data = new List<ContactExportDto> { new ContactExportDto
+            {
+                FirstName = contact.FirstName,
+                LastName = contact.LastName,
+                Email = contact.Email,
+                Phone = contact.Phone,
+                JobTitle = contact.JobTitle,
+                Company = contact.Company?.Name,
+                Status = contact.Status,
+                CreatedAt = contact.CreatedAt
+            }};
+
+            var report = new SavedReport 
+            { 
+                Name = $"Contact Report: {contact.FirstName} {contact.LastName}", 
+                Description = "Single contact record details",
+                Category = "Contacts"
+            };
+            
+            var pdfBytes = _pdfExportService.ExportReportToPdf(report, data);
+            return File(pdfBytes, "application/pdf", $"contact_{id}_export.pdf");
+        }
+
+        [HttpGet("export/contacts/{id}/excel")]
+        public async Task<IActionResult> ExportSingleContactExcel(int id)
+        {
+            var contact = await _context.Contacts.Include(c => c.Company).FirstOrDefaultAsync(c => c.Id == id);
+            if (contact == null) return NotFound();
+
+            var data = new List<ContactExportDto> { new ContactExportDto
+            {
+                FirstName = contact.FirstName,
+                LastName = contact.LastName,
+                Email = contact.Email,
+                Phone = contact.Phone,
+                JobTitle = contact.JobTitle,
+                Company = contact.Company?.Name,
+                Status = contact.Status,
+                CreatedAt = contact.CreatedAt
+            }};
+
+            var report = new SavedReport 
+            { 
+                Name = $"Contact Report: {contact.FirstName} {contact.LastName}", 
+                Description = "Single contact record details",
+                Category = "Contacts"
+            };
+            
+            var excelBytes = _excelExportService.ExportReportToExcel(report, data);
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"contact_{id}_export.xlsx");
+        }
 
     }
 }

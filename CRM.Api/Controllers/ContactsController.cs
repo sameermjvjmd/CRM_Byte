@@ -16,13 +16,30 @@ namespace CRM.Api.Controllers
         private readonly IWebHostEnvironment _env;
         private readonly ILogger<ContactsController> _logger;
         private readonly CRM.Api.Services.Integrations.IO365ContactsService _o365ContactsService;
+        private readonly Services.IAuditService _auditService;
 
-        public ContactsController(ApplicationDbContext context, IWebHostEnvironment env, ILogger<ContactsController> logger, CRM.Api.Services.Integrations.IO365ContactsService o365ContactsService)
+        public ContactsController(
+            ApplicationDbContext context, 
+            IWebHostEnvironment env, 
+            ILogger<ContactsController> logger, 
+            CRM.Api.Services.Integrations.IO365ContactsService o365ContactsService,
+            Services.IAuditService auditService)
         {
             _context = context;
             _env = env;
             _logger = logger;
             _o365ContactsService = o365ContactsService;
+            _auditService = auditService;
+        }
+
+        private int GetCurrentUserId()
+        {
+            var userIdClaim = User.FindFirst("userId") ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+            if (userIdClaim != null && int.TryParse(userIdClaim.Value, out int userId))
+            {
+                return userId;
+            }
+            return 0; // Fallback for system actions or unknown users
         }
 
         // POST: api/contacts/{id}/photo
@@ -145,6 +162,15 @@ namespace CRM.Api.Controllers
                 await _context.SaveChangesAsync();
             }
 
+            // Log action
+            await _auditService.LogActionAsync(
+                GetCurrentUserId(), 
+                "Create", 
+                "Contact", 
+                contact.Id.ToString(), 
+                new { Name = $"{contact.FirstName} {contact.LastName}", Email = contact.Email }
+            );
+
             return CreatedAtAction(nameof(GetContact), new { id = contact.Id }, contact);
         }
 
@@ -189,6 +215,15 @@ namespace CRM.Api.Controllers
             try
             {
                 await _context.SaveChangesAsync();
+
+                // Log update action
+                await _auditService.LogActionAsync(
+                    GetCurrentUserId(), 
+                    "Update", 
+                    "Contact", 
+                    id.ToString(), 
+                    new { Name = $"{contact.FirstName} {contact.LastName}", Email = contact.Email }
+                );
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -217,6 +252,15 @@ namespace CRM.Api.Controllers
 
             _context.Contacts.Remove(contact);
             await _context.SaveChangesAsync();
+
+            // Log action
+            await _auditService.LogActionAsync(
+                GetCurrentUserId(), 
+                "Delete", 
+                "Contact", 
+                id.ToString(), 
+                new { Name = $"{contact.FirstName} {contact.LastName}", Email = contact.Email }
+            );
 
             return NoContent();
         }
@@ -828,6 +872,18 @@ namespace CRM.Api.Controllers
                 // 6. Delete Sources
                 _context.Contacts.RemoveRange(sources);
                 await _context.SaveChangesAsync();
+
+                // Log merge action
+                await _auditService.LogActionAsync(
+                    GetCurrentUserId(), 
+                    "Merge", 
+                    "Contact", 
+                    target.Id.ToString(), 
+                    new { 
+                        MergedFromIds = request.SourceContactIds, 
+                        TargetName = $"{target.FirstName} {target.LastName}" 
+                    }
+                );
 
                 await transaction.CommitAsync();
 

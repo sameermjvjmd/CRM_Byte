@@ -2,8 +2,11 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/api';
 import type { Group } from '../types/group';
-import { Users, Plus, MoreVertical, Calendar } from 'lucide-react';
+import { Users, Plus, MoreVertical, Calendar, Download } from 'lucide-react';
 import CreateModal from '../components/CreateModal';
+import ExportMenu from '../components/common/ExportMenu';
+import { exportToPdf, exportToExcel, exportToCsv } from '../utils/exportUtils';
+import { toast } from 'react-hot-toast';
 
 const GroupsPage = () => {
     const navigate = useNavigate();
@@ -26,6 +29,36 @@ const GroupsPage = () => {
         }
     };
 
+    const handleExportPdf = async () => {
+        try {
+            await exportToPdf('/reports/export/groups/pdf', 'groups_report');
+            toast.success('Groups exported to PDF successfully!');
+        } catch (error) {
+            toast.error('Failed to export groups to PDF');
+            console.error('PDF export error:', error);
+        }
+    };
+
+    const handleExportExcel = async () => {
+        try {
+            await exportToExcel('/reports/export/groups/excel', 'groups_report');
+            toast.success('Groups exported to Excel successfully!');
+        } catch (error) {
+            toast.error('Failed to export groups to Excel');
+            console.error('Excel export error:', error);
+        }
+    };
+
+    const handleExportCsv = async () => {
+        try {
+            await exportToCsv('/reports/export/groups/csv', 'groups_export');
+            toast.success('Groups exported to CSV successfully!');
+        } catch (error) {
+            toast.error('Failed to export groups to CSV');
+            console.error('CSV export error:', error);
+        }
+    };
+
     return (
         <div className="p-8">
             <div className="flex justify-between items-center mb-8">
@@ -33,13 +66,20 @@ const GroupsPage = () => {
                     <h1 className="text-2xl font-bold text-slate-900">Groups</h1>
                     <p className="text-slate-500 text-sm">Segment your contacts into target lists.</p>
                 </div>
-                <button
-                    onClick={() => setIsModalOpen(true)}
-                    className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-indigo-700 transition-all shadow-sm"
-                >
-                    <Plus size={18} />
-                    New Group
-                </button>
+                <div className="flex items-center gap-3">
+                    <ExportMenu
+                        onExportPdf={handleExportPdf}
+                        onExportExcel={handleExportExcel}
+                        onExportCsv={handleExportCsv}
+                    />
+                    <button
+                        onClick={() => setIsModalOpen(true)}
+                        className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-indigo-700 transition-all shadow-sm"
+                    >
+                        <Plus size={18} />
+                        New Group
+                    </button>
+                </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

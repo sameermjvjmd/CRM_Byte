@@ -5,7 +5,7 @@ import type { Contact } from '../../types/contact';
 import type { Activity } from '../../types/activity';
 import type { Opportunity } from '../../types/opportunity';
 import type { HistoryItem } from '../../types/history';
-import { ArrowLeft, Mail, Phone, Building2, Settings, History, Calendar, Briefcase, Plus, Users, MapPin, StickyNote, FileText, Globe, MoreVertical, User, Sliders, ChevronLeft, ChevronRight, Link as LinkIcon, Bell, Camera, UserCircle, X } from 'lucide-react';
+import { ArrowLeft, Mail, Phone, Building2, Settings, History, Calendar, Briefcase, Plus, Users, MapPin, StickyNote, FileText, Globe, MoreVertical, User, Sliders, ChevronLeft, ChevronRight, Link as LinkIcon, Bell, Camera, UserCircle, X, ChevronDown, Printer, Copy, Trash2, Download } from 'lucide-react';
 import CreateModal from '../CreateModal';
 import DocumentsTab from '../DocumentsTab';
 import QuickActionsMenu from '../QuickActionsMenu';
@@ -33,6 +33,7 @@ import RelationshipsTab from '../tabs/RelationshipsTab';
 import type { ContactRelationship } from '../tabs/RelationshipsTab';
 import ContactRemindersTab from '../tabs/ContactRemindersTab';
 import type { ContactReminder } from '../tabs/ContactRemindersTab';
+import { exportToPdf, exportToExcel, exportToCsv } from '../../utils/exportUtils';
 
 interface ContactDetailViewProps {
     contactId: number;
@@ -86,6 +87,8 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
     const [cfValues, setCfValues] = useState<CustomFieldValue[]>([]);
     const [isCropperOpen, setIsCropperOpen] = useState(false);
     const [tempImageSrc, setTempImageSrc] = useState<string | null>(null);
+    const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
+    const [isHistoryFilterOpen, setIsHistoryFilterOpen] = useState(false);
 
     // Pagination state
     const [historyPage, setHistoryPage] = useState(1);
@@ -241,7 +244,16 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
                     value: String(cv.value)
                 }))
             };
-            await api.put(`/contacts/${contactId}`, payload);
+
+            if (editFormData.id) {
+                await api.put(`/contacts/${contactId}`, payload);
+                toast.success('Contact record updated');
+            } else {
+                const res = await api.post('/contacts', payload);
+                toast.success('Contact duplicated successfully');
+                navigate(`/contacts/${res.data.id}`);
+                return;
+            }
 
             // Upload photo if selected
             if (selectedFile) {
@@ -259,10 +271,47 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
             setIsEditModalOpen(false);
             setSelectedFile(null);
             setPhotoPreview(null);
-            toast.success('Contact record updated');
         } catch (error) {
             console.error('Error updating contact:', error);
             toast.error('Failed to update contact');
+        }
+    };
+
+    const handleDeleteContact = async () => {
+        if (!window.confirm('Are you sure you want to delete this contact? This action cannot be undone.')) return;
+        try {
+            await api.delete(`/contacts/${contactId}`);
+            toast.success('Contact deleted successfully');
+            navigate('/contacts');
+        } catch (error) {
+            console.error('Error deleting contact:', error);
+            toast.error('Failed to delete contact');
+        }
+    };
+
+    const handleDuplicateContact = () => {
+        if (!contact) return;
+        const { id, createdAt, lastModifiedAt, company, ...duplicateData } = contact as any;
+        setEditFormData({ ...duplicateData, firstName: `${duplicateData.firstName} (Copy)` });
+        setEditCfValues([...cfValues]);
+        setIsEditModalOpen(true);
+        setIsActionsMenuOpen(false);
+    };
+
+    const handleExport = async (format: 'pdf' | 'excel' | 'csv') => {
+        try {
+            const endpoint = `/reports/export/contacts/${contactId}/${format}`;
+            const filename = `contact_${contact?.lastName || 'record'}`;
+
+            if (format === 'pdf') await exportToPdf(endpoint, filename);
+            else if (format === 'excel') await exportToExcel(endpoint, filename);
+            else await exportToCsv(endpoint, filename);
+
+            toast.success(`Contact exported to ${format.toUpperCase()} successfully!`);
+            setIsActionsMenuOpen(false);
+        } catch (error) {
+            console.error(`Error exporting to ${format}:`, error);
+            toast.error(`Failed to export to ${format.toUpperCase()}`);
         }
     };
 
@@ -506,9 +555,67 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
                         <Plus size={14} strokeWidth={3} />
                         Schedule
                     </button>
+                    <div className="relative">
+                        <button
+                            onClick={() => setIsActionsMenuOpen(!isActionsMenuOpen)}
+                            className="px-5 py-2 bg-slate-100 text-slate-600 rounded border border-slate-200 text-xs font-black uppercase tracking-widest hover:bg-slate-200 transition-all flex items-center gap-2 shadow-sm whitespace-nowrap"
+                        >
+                            Actions
+                            <ChevronDown size={14} strokeWidth={3} />
+                        </button>
+
+                        {isActionsMenuOpen && (
+                            <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-[100] animate-in slide-in-from-top-2 duration-200">
+                                <button
+                                    onClick={() => handleExport('pdf')}
+                                    className="w-full px-4 py-2.5 text-left text-xs font-bold text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors"
+                                >
+                                    <Download size={16} className="text-slate-400" />
+                                    Export as PDF
+                                </button>
+                                <button
+                                    onClick={() => handleExport('excel')}
+                                    className="w-full px-4 py-2.5 text-left text-xs font-bold text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors"
+                                >
+                                    <FileText size={16} className="text-slate-400" />
+                                    Export as Excel
+                                </button>
+                                <button
+                                    onClick={() => handleExport('csv')}
+                                    className="w-full px-4 py-2.5 text-left text-xs font-bold text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors"
+                                >
+                                    <FileText size={16} className="text-slate-400" />
+                                    Export as CSV
+                                </button>
+                                <div className="h-px bg-slate-100 my-1 mx-2" />
+                                <button
+                                    onClick={handleDuplicateContact}
+                                    className="w-full px-4 py-2.5 text-left text-xs font-bold text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors"
+                                >
+                                    <Copy size={16} className="text-slate-400" />
+                                    Duplicate Record
+                                </button>
+                                <button
+                                    onClick={() => window.print()}
+                                    className="w-full px-4 py-2.5 text-left text-xs font-bold text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors"
+                                >
+                                    <Printer size={16} className="text-slate-400" />
+                                    Print Record
+                                </button>
+                                <div className="h-px bg-slate-100 my-1 mx-2" />
+                                <button
+                                    onClick={handleDeleteContact}
+                                    className="w-full px-4 py-2.5 text-left text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-3 transition-colors"
+                                >
+                                    <Trash2 size={16} className="text-red-400" />
+                                    Delete Record
+                                </button>
+                            </div>
+                        )}
+                    </div>
                     <button
                         onClick={handleEditContact}
-                        className="px-5 py-2 bg-indigo-600 text-white rounded shadow-md text-xs font-black uppercase tracking-widest hover:bg-indigo-700 active:scale-95 transition-all"
+                        className="px-5 py-2 bg-indigo-600 text-white rounded shadow-md text-xs font-black uppercase tracking-widest hover:bg-indigo-700 active:scale-95 transition-all whitespace-nowrap"
                     >
                         Edit Record
                     </button>
@@ -774,7 +881,30 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
                                                 Clear Filter
                                             </button>
                                         ) : (
-                                            <button className="text-[10px] font-black text-indigo-600 uppercase border-b-2 border-indigo-100 pb-0.5">Filter Log</button>
+                                            <div className="relative">
+                                                <button
+                                                    onClick={() => setIsHistoryFilterOpen(!isHistoryFilterOpen)}
+                                                    className="text-[10px] font-black text-indigo-600 uppercase border-b-2 border-indigo-100 pb-0.5"
+                                                >
+                                                    Filter Log
+                                                </button>
+                                                {isHistoryFilterOpen && (
+                                                    <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 animate-in slide-in-from-top-2 duration-200">
+                                                        {['All', 'Call', 'Meeting', 'Note', 'Email'].map(type => (
+                                                            <button
+                                                                key={type}
+                                                                onClick={() => {
+                                                                    setActivityTypeFilter(type === 'All' ? null : type);
+                                                                    setIsHistoryFilterOpen(false);
+                                                                }}
+                                                                className="w-full px-4 py-2 text-left text-[10px] font-black uppercase tracking-wider text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
+                                                            >
+                                                                {type}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
                                         )}
                                     </div>
                                     {(() => {

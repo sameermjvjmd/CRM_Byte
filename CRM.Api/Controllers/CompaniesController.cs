@@ -12,10 +12,22 @@ namespace CRM.Api.Controllers
     public class CompaniesController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+        private readonly Services.IAuditService _auditService;
 
-        public CompaniesController(ApplicationDbContext context)
+        public CompaniesController(ApplicationDbContext context, Services.IAuditService auditService)
         {
             _context = context;
+            _auditService = auditService;
+        }
+
+        private int GetCurrentUserId()
+        {
+            var userIdClaim = User.FindFirst("userId") ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+            if (userIdClaim != null && int.TryParse(userIdClaim.Value, out int userId))
+            {
+                return userId;
+            }
+            return 0;
         }
 
         // GET: api/companies
@@ -181,6 +193,15 @@ namespace CRM.Api.Controllers
                 await _context.SaveChangesAsync();
             }
 
+            // Log action
+            await _auditService.LogActionAsync(
+                GetCurrentUserId(), 
+                "Create", 
+                "Company", 
+                company.Id.ToString(), 
+                new { Name = company.Name, Website = company.Website }
+            );
+
             return CreatedAtAction(nameof(GetCompany), new { id = company.Id }, company);
         }
 
@@ -228,6 +249,15 @@ namespace CRM.Api.Controllers
             try
             {
                 await _context.SaveChangesAsync();
+
+                // Log update action
+                await _auditService.LogActionAsync(
+                    GetCurrentUserId(), 
+                    "Update", 
+                    "Company", 
+                    id.ToString(), 
+                    new { Name = company.Name, Website = company.Website }
+                );
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -261,6 +291,15 @@ namespace CRM.Api.Controllers
 
             _context.Companies.Remove(company);
             await _context.SaveChangesAsync();
+
+            // Log deletion
+            await _auditService.LogActionAsync(
+                GetCurrentUserId(), 
+                "Delete", 
+                "Company", 
+                id.ToString(), 
+                new { Name = company.Name }
+            );
 
             return NoContent();
         }
