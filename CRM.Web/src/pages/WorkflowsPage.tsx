@@ -7,6 +7,8 @@ import {
     ChevronRight, MoreVertical, TestTube, BarChart3
 } from 'lucide-react';
 import WorkflowEditor from '../components/workflows/WorkflowEditor';
+import { toast } from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 interface WorkflowRule {
     id: number;
@@ -64,6 +66,7 @@ const entityConfig: Record<string, { label: string; icon: any }> = {
 };
 
 const WorkflowsPage = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [workflows, setWorkflows] = useState<WorkflowRule[]>([]);
     const [stats, setStats] = useState<WorkflowStats | null>(null);
     const [loading, setLoading] = useState(true);
@@ -107,34 +110,47 @@ const WorkflowsPage = () => {
             await api.patch(`/workflows/${id}/toggle`);
             fetchWorkflows();
             fetchStats();
+            toast.success('Workflow status updated');
         } catch (error) {
             console.error('Error toggling workflow:', error);
-            alert('Failed to toggle workflow');
+            toast.error('Failed to toggle workflow');
         }
     };
 
     const handleDelete = async (id: number) => {
-        if (!confirm('Are you sure you want to delete this workflow?')) return;
+        const confirmed = await confirm({
+            title: 'Delete Workflow',
+            message: 'Are you sure you want to delete this workflow?',
+            confirmText: 'Delete Workflow',
+            type: 'delete'
+        });
 
-        try {
-            await api.delete(`/workflows/${id}`);
-            fetchWorkflows();
-            fetchStats();
-        } catch (error) {
-            console.error('Error deleting workflow:', error);
-            alert('Failed to delete workflow');
+        if (confirmed) {
+            try {
+                showLoading();
+                await api.delete(`/workflows/${id}`);
+                fetchWorkflows();
+                fetchStats();
+                toast.success('Workflow deleted');
+            } catch (error) {
+                console.error('Error deleting workflow:', error);
+                toast.error('Failed to delete workflow');
+            } finally {
+                close();
+            }
         }
     };
 
     const handleTest = async (id: number) => {
+        const toastId = toast.loading('Executing test...');
         try {
             await api.post(`/workflows/${id}/test`);
-            alert('Test execution completed successfully!');
+            toast.success('Test execution completed successfully!', { id: toastId });
             fetchWorkflows();
             fetchStats();
         } catch (error) {
             console.error('Error testing workflow:', error);
-            alert('Failed to test workflow');
+            toast.error('Failed to test workflow', { id: toastId });
         }
     };
 
@@ -382,6 +398,7 @@ const WorkflowsPage = () => {
                     }}
                 />
             )}
+            {ConfirmComponent}
         </div>
     );
 };

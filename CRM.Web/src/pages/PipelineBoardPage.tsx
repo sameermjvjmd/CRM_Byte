@@ -8,6 +8,7 @@ import CloseReasonModal from '../components/pipeline/CloseReasonModal';
 import type { Opportunity } from '../types/opportunity';
 import api from '../api/api';
 import toast from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 // Initial columns configuration
 const PIPELINE_STAGES = [
@@ -20,6 +21,7 @@ const PIPELINE_STAGES = [
 ];
 
 const PipelineBoardPage = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const navigate = useNavigate();
     const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
     const [loading, setLoading] = useState(true);
@@ -161,14 +163,25 @@ const PipelineBoardPage = () => {
     };
 
     const handleDelete = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this opportunity?')) return;
-        try {
-            await api.delete(`/opportunities/${id}`);
-            toast.success('Opportunity deleted');
-            fetchOpportunities();
-        } catch (error) {
-            console.error('Delete failed', error);
-            toast.error('Failed to delete opportunity');
+        const confirmed = await confirm({
+            title: 'Delete Opportunity',
+            message: 'Are you sure you want to delete this opportunity? This action cannot be undone.',
+            confirmText: 'Delete Opportunity',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await api.delete(`/opportunities/${id}`);
+                toast.success('Opportunity deleted');
+                fetchOpportunities();
+            } catch (error) {
+                console.error('Delete failed', error);
+                toast.error('Failed to delete opportunity');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -302,6 +315,7 @@ const PipelineBoardPage = () => {
                 onClose={() => setCloseModal({ isOpen: false, isWin: false, opportunityId: '', opportunityName: '' })}
                 onConfirm={handleCloseConfirm}
             />
+            {ConfirmComponent}
         </div>
     );
 };

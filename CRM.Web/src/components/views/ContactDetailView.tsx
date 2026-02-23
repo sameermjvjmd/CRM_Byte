@@ -23,6 +23,7 @@ import EmailComposerModal from '../email/EmailComposerModal';
 import DocumentEditor from '../documents/DocumentEditor';
 import Pagination from '../Pagination';
 import { toast } from 'react-hot-toast';
+import { useConfirm } from '../../hooks/useConfirm';
 import { customFieldsApi } from '../../api/customFieldsApi';
 import { CustomFieldRenderer } from '../common/CustomFieldRenderer';
 import type { CustomFieldDefinition, CustomFieldValue } from '../common/CustomFieldRenderer';
@@ -48,7 +49,7 @@ interface ContactDetailViewProps {
 }
 
 const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) => {
-    // const { id } = useParams(); // Removed
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const navigate = useNavigate();
     const [contact, setContact] = useState<Contact | null>(null);
     const [activities, setActivities] = useState<Activity[]>([]);
@@ -278,14 +279,25 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
     };
 
     const handleDeleteContact = async () => {
-        if (!window.confirm('Are you sure you want to delete this contact? This action cannot be undone.')) return;
-        try {
-            await api.delete(`/contacts/${contactId}`);
-            toast.success('Contact deleted successfully');
-            navigate('/contacts');
-        } catch (error) {
-            console.error('Error deleting contact:', error);
-            toast.error('Failed to delete contact');
+        const confirmed = await confirm({
+            title: 'Delete Contact',
+            message: 'Are you sure you want to delete this contact? This action cannot be undone.',
+            confirmText: 'Delete Contact',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await api.delete(`/contacts/${contactId}`);
+                toast.success('Contact deleted successfully');
+                navigate('/contacts');
+            } catch (error) {
+                console.error('Error deleting contact:', error);
+                toast.error('Failed to delete contact');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -341,10 +353,10 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
             // Refresh groups
             const groupsRes = await api.get(`/groups/contact/${contactId}`);
             setGroups(groupsRes.data);
-            alert('Contact added to group successfully!');
+            toast.success('Contact added to group successfully!');
         } catch (error) {
             console.error('Error adding to group:', error);
-            alert('Failed to add contact to group');
+            toast.error('Failed to add contact to group');
         }
     };
 
@@ -352,10 +364,10 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
         try {
             await api.delete(`/groups/${groupId}/members/${contactId}`);
             setGroups(prev => prev.filter(g => g.id !== groupId));
-            alert('Contact removed from group successfully!');
+            toast.success('Contact removed from group successfully!');
         } catch (error) {
             console.error('Error removing from group:', error);
-            alert('Failed to remove contact from group');
+            toast.error('Failed to remove contact from group');
         }
     };
 
@@ -371,11 +383,10 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
             // 3. Refresh list
             const groupsRes = await api.get(`/groups/contact/${contactId}`);
             setGroups(groupsRes.data);
-
-            alert(`Group "${name}" created and contact added!`);
+            toast.success(`Group "${name}" created and contact added!`);
         } catch (error) {
             console.error('Error creating group:', error);
-            alert('Failed to create group');
+            toast.error('Failed to create group');
         }
     };
 
@@ -383,7 +394,7 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
     const handleLinkCompany = async (companyId: number, relationship: string) => {
         try {
             console.log('Linking company:', companyId, relationship);
-            alert('Company linked successfully!');
+            toast.success('Company linked successfully!');
         } catch (error) {
             console.error('Error linking company:', error);
         }
@@ -392,7 +403,7 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
     const handleUnlinkCompany = async (companyId: number) => {
         try {
             setCompanies(prev => prev.filter(c => c.id !== companyId));
-            alert('Company unlinked successfully!');
+            toast.success('Company unlinked successfully!');
         } catch (error) {
             console.error('Error unlinking company:', error);
         }
@@ -404,7 +415,7 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
                 ...c,
                 isPrimary: c.id === companyId
             })));
-            alert('Primary company updated!');
+            toast.success('Primary company updated!');
         } catch (error) {
             console.error('Error setting primary company:', error);
         }
@@ -416,10 +427,10 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
             info.contactId = contactId;
             await api.put(`/contacts/${contactId}/personalinfo`, info);
             setPersonalInfo(info);
-            alert('Personal information updated successfully!');
+            toast.success('Personal information updated successfully!');
         } catch (error) {
             console.error('Error updating personal info:', error);
-            alert('Failed to update personal information');
+            toast.error('Failed to update personal information');
         }
     };
 
@@ -429,10 +440,10 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
             info.contactId = contactId;
             await api.put(`/contacts/${contactId}/webinfo`, info);
             setWebInfo(info);
-            alert('Web information updated successfully!');
+            toast.success('Web information updated successfully!');
         } catch (error) {
             console.error('Error updating web info:', error);
-            alert('Failed to update web information');
+            toast.error('Failed to update web information');
         }
     };
 
@@ -1591,6 +1602,7 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
                     setPhotoPreview(URL.createObjectURL(file));
                 }}
             />
+            {ConfirmComponent}
         </div>
     );
 };

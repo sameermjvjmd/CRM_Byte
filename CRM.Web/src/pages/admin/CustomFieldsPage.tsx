@@ -4,6 +4,7 @@ import { customFieldsApi } from '../../api/customFieldsApi';
 import toast from 'react-hot-toast';
 import { Plus, Trash2, Edit2, Check, X, Move } from 'lucide-react';
 import { type CustomFieldDefinition } from '../../components/common/CustomFieldRenderer';
+import { useConfirm } from '../../hooks/useConfirm';
 
 const ENTITY_TYPES = ['Contact', 'Company', 'Opportunity', 'Activity'];
 const FIELD_TYPES = [
@@ -25,6 +26,7 @@ const FIELD_TYPES = [
 
 
 export default function CustomFieldsPage() {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [activeTab, setActiveTab] = useState('Contact');
     const [fields, setFields] = useState<CustomFieldDefinition[]>([]);
     const [loading, setLoading] = useState(false);
@@ -129,13 +131,24 @@ export default function CustomFieldsPage() {
     };
 
     const handleDelete = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this field?')) return;
-        try {
-            await api.delete(`/CustomFields/${id}`);
-            toast.success('Field deleted');
-            fetchFields();
-        } catch (error) {
-            toast.error('Failed to delete field');
+        const confirmed = await confirm({
+            title: 'Delete Custom Field',
+            message: 'Are you sure you want to delete this field? This action cannot be undone.',
+            confirmText: 'Delete Field',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await api.delete(`/CustomFields/${id}`);
+                toast.success('Field deleted');
+                fetchFields();
+            } catch (error) {
+                toast.error('Failed to delete field');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -312,6 +325,7 @@ export default function CustomFieldsPage() {
                     </div>
                 </div>
             )}
+            {ConfirmComponent}
         </div>
     );
 }

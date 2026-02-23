@@ -3,9 +3,10 @@ import { User, Shield, Key, Save, AlertCircle, CheckCircle, LayoutGrid, Plug, Cl
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import profileApi, { type UpdateProfileRequest, type ChangePasswordRequest } from '../api/profileApi';
-import integrationsApi, { type O365ConnectionStatus } from '../api/integrationsApi';
+import integrationsApi, { type O365ConnectionStatus, gmailApi, type GmailConnectionStatus } from '../api/integrationsApi';
 import authApi from '../api/authApi';
 import { TwoFactorSetup } from '../components/auth/TwoFactorSetup';
+import { useConfirm } from '../hooks/useConfirm';
 
 const LoginHistory = () => {
     const [history, setHistory] = useState<any[]>([]);
@@ -62,13 +63,17 @@ const LoginHistory = () => {
 };
 
 const ConnectedApps = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [status, setStatus] = useState<O365ConnectionStatus | null>(null);
+    const [gmailStatus, setGmailStatus] = useState<GmailConnectionStatus | null>(null);
     const [loading, setLoading] = useState(true);
     const [connecting, setConnecting] = useState(false);
+    const [gmailConnecting, setGmailConnecting] = useState(false);
     const [sendingTest, setSendingTest] = useState(false);
 
     useEffect(() => {
         checkStatus();
+        checkGmailStatus();
     }, []);
 
     const checkStatus = async () => {
@@ -79,6 +84,15 @@ const ConnectedApps = () => {
             console.error("Failed to check O365 status", err);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const checkGmailStatus = async () => {
+        try {
+            const data = await gmailApi.getStatus();
+            setGmailStatus(data);
+        } catch (err) {
+            console.error("Failed to check Gmail status", err);
         }
     };
 
@@ -153,14 +167,85 @@ const ConnectedApps = () => {
     };
 
     const handleDisconnect = async () => {
-        if (!window.confirm("Are you sure you want to disconnect? Emails and Contacts will stop syncing.")) return;
+        const confirmed = await confirm({
+            title: 'Disconnect Office 365',
+            message: 'Are you sure you want to disconnect? Emails and Contacts will stop syncing.',
+            confirmText: 'Disconnect',
+            type: 'warning'
+        });
 
+        if (confirmed) {
+            try {
+                showLoading();
+                await integrationsApi.disconnect();
+                toast.success("Disconnected from Office 365");
+                await checkStatus();
+            } catch (err) {
+                toast.error("Failed to disconnect");
+            } finally {
+                close();
+            }
+        }
+    };
+
+    const handleGmailConnect = async () => {
+        setGmailConnecting(true);
         try {
-            await integrationsApi.disconnect();
-            toast.success("Disconnected from Office 365");
-            await checkStatus();
+            const url = await gmailApi.getAuthUrl();
+            const width = 600, height = 700;
+            const left = window.screen.width / 2 - width / 2;
+            const top = window.screen.height / 2 - height / 2;
+            const popup = window.open(url, 'GmailLogin', `width=${width},height=${height},top=${top},left=${left},toolbar=no,location=no,status=no,menubar=no,scrollbars=yes,resizable=yes`);
+
+            const handleMessage = async (event: MessageEvent) => {
+                const allowedOrigins = [window.location.origin, 'https://crm.relavocrm.com'];
+                if (!allowedOrigins.includes(event.origin) && !event.origin.includes('localhost')) return;
+
+                if (event.data.type === 'gmail-callback') {
+                    window.removeEventListener('message', handleMessage);
+                    if (event.data.success && event.data.code) {
+                        try {
+                            await gmailApi.connect(event.data.code);
+                            toast.success("Successfully connected to Gmail!");
+                            checkGmailStatus();
+                        } catch (err: any) {
+                            toast.error(err.response?.data?.message || "Failed to complete Gmail connection");
+                        }
+                    } else {
+                        toast.error(event.data.error || "Failed to connect Gmail");
+                    }
+                    setGmailConnecting(false);
+                }
+            };
+            window.addEventListener('message', handleMessage);
+            const checkClosed = setInterval(() => {
+                if (popup?.closed) { clearInterval(checkClosed); window.removeEventListener('message', handleMessage); setGmailConnecting(false); }
+            }, 1000);
         } catch (err) {
-            toast.error("Failed to disconnect");
+            toast.error("Failed to start Gmail connection");
+            setGmailConnecting(false);
+        }
+    };
+
+    const handleGmailDisconnect = async () => {
+        const confirmed = await confirm({
+            title: 'Disconnect Gmail',
+            message: 'Disconnect Gmail? Sync will stop.',
+            confirmText: 'Disconnect Gmail',
+            type: 'warning'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await gmailApi.disconnect();
+                toast.success("Gmail disconnected");
+                checkGmailStatus();
+            } catch (err) {
+                toast.error("Failed to disconnect Gmail");
+            } finally {
+                close();
+            }
         }
     };
 
@@ -171,6 +256,18 @@ const ConnectedApps = () => {
             toast.success("Test email sent successfully!");
         } catch (err) {
             toast.error("Failed to send test email");
+        } finally {
+            setSendingTest(false);
+        }
+    };
+
+    const handleGmailSendTestEmail = async () => {
+        setSendingTest(true);
+        try {
+            await gmailApi.sendTestEmail();
+            toast.success("Test email sent via Gmail!");
+        } catch (err) {
+            toast.error("Failed to send test email via Gmail");
         } finally {
             setSendingTest(false);
         }
@@ -255,11 +352,65 @@ const ConnectedApps = () => {
                     )}
                 </div>
             </div>
+
+            {/* Gmail Card */}
+            <div className="border border-slate-200 rounded-xl p-6 bg-white hover:shadow-md transition-shadow">
+                <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 bg-white border-2 border-slate-100 rounded-lg flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #EA4335 25%, #FBBC04 50%, #34A853 75%, #4285F4 100%)' }}>
+                            <span className="text-white font-black text-lg">G</span>
+                        </div>
+                        <div>
+                            <h3 className="font-bold text-slate-900 text-lg">Google Gmail</h3>
+                            <p className="text-sm text-slate-500">Sync emails, contacts, and calendar via OAuth.</p>
+                        </div>
+                    </div>
+                    {gmailStatus?.isConnected ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-200">
+                            <CheckCircle size={12} /> Connected
+                        </span>
+                    ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-50 text-slate-600 border border-slate-200">
+                            <Plug size={12} /> Not Connected
+                        </span>
+                    )}
+                </div>
+
+                <div className="mt-6 pt-6 border-t border-slate-100 flex items-center justify-between">
+                    <div className="text-sm">
+                        {gmailStatus?.isConnected ? (
+                            <div className="text-slate-600">Connected as <span className="font-bold text-slate-900">{gmailStatus.email}</span></div>
+                        ) : (
+                            <div className="text-slate-500">Connect your Google account to enable Gmail sync.</div>
+                        )}
+                    </div>
+                    {gmailStatus?.isConnected ? (
+                        <div className="flex gap-3">
+                            <button
+                                onClick={handleGmailSendTestEmail}
+                                disabled={sendingTest}
+                                className="px-4 py-2 border border-slate-200 text-slate-700 rounded-lg text-sm font-bold hover:bg-slate-50 transition-colors disabled:opacity-50"
+                            >
+                                {sendingTest ? 'Sending...' : 'Send Test Email'}
+                            </button>
+                            <button onClick={handleGmailDisconnect} className="px-4 py-2 border border-red-200 text-red-600 rounded-lg text-sm font-bold hover:bg-red-50 transition-colors">
+                                Disconnect
+                            </button>
+                        </div>
+                    ) : (
+                        <button onClick={handleGmailConnect} disabled={gmailConnecting} className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-bold hover:bg-red-700 transition-colors shadow-lg shadow-red-100 disabled:opacity-50 flex items-center gap-2">
+                            {gmailConnecting ? 'Connecting...' : 'Connect Gmail'}
+                        </button>
+                    )}
+                </div>
+            </div>
+            {ConfirmComponent}
         </div>
     );
 };
 
 const ProfilePage = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const { user, refreshUser } = useAuth();
     const [activeTab, setActiveTab] = useState<'general' | 'security' | 'integrations'>('general');
     const [loading, setLoading] = useState(false);
@@ -489,13 +640,24 @@ const ProfilePage = () => {
                                                     </div>
                                                     <button
                                                         onClick={async () => {
-                                                            if (!window.confirm("Are you sure you want to disable 2FA? Your account will be less secure.")) return;
-                                                            try {
-                                                                await authApi.disable2FA();
-                                                                toast.success("2FA disabled successfully");
-                                                                refreshUser();
-                                                            } catch (err) {
-                                                                toast.error("Failed to disable 2FA");
+                                                            const confirmed = await confirm({
+                                                                title: 'Disable 2FA',
+                                                                message: 'Are you sure you want to disable 2FA? Your account will be less secure.',
+                                                                confirmText: 'Disable 2FA',
+                                                                type: 'danger'
+                                                            });
+
+                                                            if (confirmed) {
+                                                                try {
+                                                                    showLoading();
+                                                                    await authApi.disable2FA();
+                                                                    toast.success("2FA disabled successfully");
+                                                                    refreshUser();
+                                                                } catch (err) {
+                                                                    toast.error("Failed to disable 2FA");
+                                                                } finally {
+                                                                    close();
+                                                                }
                                                             }
                                                         }}
                                                         className="px-3 py-1.5 bg-white border border-red-200 text-red-600 rounded-lg text-xs font-bold hover:bg-red-50 transition-colors shadow-sm"
@@ -569,6 +731,7 @@ const ProfilePage = () => {
                     </div>
                 </div>
             )}
+            {ConfirmComponent}
         </div>
     );
 };

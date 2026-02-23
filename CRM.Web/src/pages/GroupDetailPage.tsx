@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../api/api';
 import type { Group } from '../types/group';
+import { toast } from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 import {
     ArrowLeft, Users, Filter, Plus, Mail, Phone, MoreVertical,
     Settings, Layout, Calendar, History, FileText, Share2,
@@ -10,6 +12,7 @@ import {
 import DocumentsTab from '../components/DocumentsTab';
 
 const GroupDetailPage = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const { id } = useParams();
     const navigate = useNavigate();
     const [group, setGroup] = useState<Group | null>(null);
@@ -74,9 +77,10 @@ const GroupDetailPage = () => {
             setGroup(updatedGroup);
             setIsAddMemberModalOpen(false);
             setSelectedContacts([]);
+            toast.success('Members added successfully');
         } catch (error) {
             console.error('Error adding members:', error);
-            alert('Failed to add members to group.');
+            toast.error('Failed to add members to group');
         }
     };
 
@@ -129,8 +133,8 @@ const GroupDetailPage = () => {
                         disabled={group.isDynamic}
                         title={group.isDynamic ? "Dynamic groups are managed automatically based on criteria." : "Add members manually"}
                         className={`px-4 py-2 rounded shadow-md text-xs font-black uppercase tracking-widest transition-all flex items-center gap-2 ${group.isDynamic
-                                ? 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200 shadow-none'
-                                : 'bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95'
+                            ? 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200 shadow-none'
+                            : 'bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95'
                             }`}
                     >
                         <Plus size={14} strokeWidth={3} />
@@ -415,6 +419,7 @@ const GroupDetailPage = () => {
                     </div>
                 </div>
             )}
+            {ConfirmComponent}
         </div>
     );
 };

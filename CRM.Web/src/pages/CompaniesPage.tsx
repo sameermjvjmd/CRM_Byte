@@ -14,10 +14,12 @@ import type { Column } from '../components/ColumnCustomizer';
 import ExportMenu from '../components/common/ExportMenu';
 import { exportToPdf, exportToExcel, exportToCsv } from '../utils/exportUtils';
 import { toast } from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 const CompaniesPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [companies, setCompanies] = useState<Company[]>([]);
     const [loading, setLoading] = useState(true);
     const [viewMode, setViewMode] = useState<'list' | 'grid'>(
@@ -94,9 +96,30 @@ const CompaniesPage = () => {
 
     // Feature Handlers
     const handleBulkDelete = async () => {
-        if (window.confirm(`Are you sure you want to delete ${selectedIds.size} companies?`)) {
-            alert(`Deleted ${selectedIds.size} companies`);
-            setSelectedIds(new Set());
+        const confirmed = await confirm({
+            title: 'Delete Companies',
+            message: `Are you sure you want to delete ${selectedIds.size} company records? This action cannot be undone.`,
+            confirmText: 'Delete Permanently',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            showLoading();
+            try {
+                // In a real app, we'd call a bulk delete API
+                // For now, we simulate or loop (though looping is inefficient)
+                const deletePromises = Array.from(selectedIds).map(id => api.delete(`/companies/${id}`));
+                await Promise.all(deletePromises);
+
+                toast.success(`Successfully deleted ${selectedIds.size} companies`);
+                setSelectedIds(new Set());
+                fetchCompanies();
+            } catch (error) {
+                console.error('Bulk delete failed:', error);
+                toast.error('Failed to delete some companies');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -444,6 +467,8 @@ const CompaniesPage = () => {
                     fetchCompanies();
                 }}
             />
+
+            {ConfirmComponent}
         </div>
     );
 };

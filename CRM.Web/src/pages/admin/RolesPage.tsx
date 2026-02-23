@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import type { Role } from '../../types/auth';
 import rolesApi from '../../api/rolesApi';
 import { Plus, Shield, Users, Edit2, Trash2, Lock } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { useConfirm } from '../../hooks/useConfirm';
 
 const RolesPage: React.FC = () => {
     const navigate = useNavigate();
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [roles, setRoles] = useState<Role[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
     useEffect(() => {
         loadRoles();
@@ -29,14 +31,26 @@ const RolesPage: React.FC = () => {
         }
     };
 
-    const handleDelete = async (id: number) => {
-        try {
-            await rolesApi.deleteRole(id);
-            setDeleteConfirmId(null);
-            loadRoles(); // Reload list
-        } catch (err) {
-            console.error('Failed to delete role', err);
-            // Ideally show toast notification
+    const handleDelete = async (id: number, name: string) => {
+        const confirmed = await confirm({
+            title: 'Delete Role',
+            message: `Are you sure you want to delete the role "${name}"? This action cannot be undone.`,
+            confirmText: 'Delete Role',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await rolesApi.deleteRole(id);
+                toast.success('Role deleted successfully');
+                loadRoles(); // Reload list
+            } catch (err) {
+                console.error('Failed to delete role', err);
+                toast.error('Failed to delete role');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -115,38 +129,21 @@ const RolesPage: React.FC = () => {
                             </button>
 
                             {!role.isSystemRole && (
-                                deleteConfirmId === role.id ? (
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-xs text-red-600 font-medium">Confirm?</span>
-                                        <button
-                                            onClick={() => handleDelete(role.id)}
-                                            className="text-xs bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700"
-                                        >
-                                            Yes
-                                        </button>
-                                        <button
-                                            onClick={() => setDeleteConfirmId(null)}
-                                            className="text-xs bg-slate-200 text-slate-700 px-2 py-1 rounded hover:bg-slate-300"
-                                        >
-                                            No
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <button
-                                        onClick={() => setDeleteConfirmId(role.id)}
-                                        className="text-sm font-medium text-slate-500 hover:text-red-600 flex items-center gap-1 transition-colors"
-                                        disabled={role.userCount > 0}
-                                        title={role.userCount > 0 ? "Cannot delete role assigned to users" : "Delete Role"}
-                                    >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                        Delete
-                                    </button>
-                                )
+                                <button
+                                    onClick={() => handleDelete(role.id, role.name)}
+                                    className="text-sm font-medium text-slate-500 hover:text-red-600 flex items-center gap-1 transition-colors"
+                                    disabled={role.userCount > 0}
+                                    title={role.userCount > 0 ? "Cannot delete role assigned to users" : "Delete Role"}
+                                >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    Delete
+                                </button>
                             )}
                         </div>
                     </div>
                 ))}
             </div>
+            {ConfirmComponent}
         </div>
     );
 };

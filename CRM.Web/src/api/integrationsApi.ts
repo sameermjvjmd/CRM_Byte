@@ -5,12 +5,17 @@ export interface O365ConnectionStatus {
     email?: string;
 }
 
+export interface GmailConnectionStatus {
+    isConnected: boolean;
+    email?: string;
+}
+
 const integrationsApi = {
     // Admin Settings
     getSettings: () => api.get('/Integrations/o365/settings'),
     saveSettings: (data: any) => api.post('/Integrations/o365/settings', data),
 
-    // User Connection
+    // User Connection — Office 365
     getAuthUrl: async () => {
         const response = await api.get('/auth/o365/connect');
         return response.data.url;
@@ -18,14 +23,29 @@ const integrationsApi = {
     connect: (code: string) => api.post('/auth/o365/callback', { code }),
     disconnect: () => api.delete('/auth/o365/disconnect'),
     getStatus: async (): Promise<O365ConnectionStatus> => {
-        // We need an endpoint to check status. 
-        // For now, let's assume we can hit a new endpoint.
-        // I'll create this endpoint in the O365Controller later or reuse getUserProfile extended info.
-        // Let's create `GET /api/auth/o365/status` in the controller soon.
         const response = await api.get('/auth/o365/status');
         return response.data;
     },
     sendTestEmail: () => api.post('/auth/o365/test-email'),
+};
+
+// Gmail integration API
+export const gmailApi = {
+    getStatus: async (): Promise<GmailConnectionStatus> => {
+        const response = await api.get('/auth/gmail/status');
+        return response.data;
+    },
+    getAuthUrl: async (): Promise<string> => {
+        const redirectUri = encodeURIComponent(`${window.location.origin}/auth/gmail/callback`);
+        const response = await api.get(`/auth/gmail/connect?redirectUri=${redirectUri}`);
+        return response.data.url;
+    },
+    connect: (code: string) => {
+        const redirectUri = `${window.location.origin}/auth/gmail/callback`;
+        return api.post('/auth/gmail/callback', { code, redirectUri });
+    },
+    disconnect: () => api.delete('/auth/gmail/disconnect'),
+    sendTestEmail: () => api.post('/auth/gmail/test-email'),
 };
 
 export default integrationsApi;

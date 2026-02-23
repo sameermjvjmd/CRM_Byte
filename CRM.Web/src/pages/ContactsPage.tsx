@@ -18,10 +18,12 @@ import ExportMenu from '../components/common/ExportMenu';
 import { exportToPdf, exportToExcel, exportToCsv } from '../utils/exportUtils';
 import { toast } from 'react-hot-toast';
 import MergeContactsModal from '../components/modals/MergeContactsModal';
+import { useConfirm } from '../hooks/useConfirm';
 
 const ContactsPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [contacts, setContacts] = useState<Contact[]>([]);
     const [loading, setLoading] = useState(true);
     const [viewMode, setViewMode] = useState<'list' | 'detail' | 'grid'>(
@@ -58,7 +60,6 @@ const ContactsPage = () => {
 
     useEffect(() => {
         fetchContacts();
-        // Load saved views from localStorage mock
         const loadedViews = JSON.parse(localStorage.getItem('act_contact_views') || '[]');
         setSavedViews(loadedViews);
     }, [location.state]);
@@ -70,7 +71,6 @@ const ContactsPage = () => {
     const fetchContacts = async () => {
         setLoading(true);
         try {
-            // Apply advanced search if passed from nav state
             if (location.state?.lookupActive && location.state?.lookupResults) {
                 setContacts(location.state.lookupResults);
                 setActiveSearchQuery("Current Lookup");
@@ -107,45 +107,51 @@ const ContactsPage = () => {
     // Feature Handlers
     const handleBulkDelete = async () => {
         const count = selectedIds.size;
-        if (window.confirm(`Are you sure you want to delete ${count} contact(s)?`)) {
+        const confirmed = await confirm({
+            title: 'Delete Contacts',
+            message: `Are you sure you want to delete ${count} contact record(s)? This action cannot be undone.`,
+            confirmText: 'Delete Permanently',
+            type: 'delete'
+        });
+
+        if (confirmed) {
             try {
-                setLoading(true);
-                // Since there is no bulk delete endpoint, we loop through the selected IDs
+                showLoading();
                 const deletePromises = Array.from(selectedIds).map(id => api.delete(`/contacts/${id}`));
                 await Promise.all(deletePromises);
 
                 setSelectedIds(new Set());
                 await fetchContacts();
-                alert(`Successfully deleted ${count} contact(s)`);
+                toast.success(`Successfully deleted ${count} contact(s)`);
             } catch (error) {
                 console.error('Bulk delete failed:', error);
-                alert('Failed to delete some contacts. Please try again.');
-                fetchContacts(); // Refresh list to see what's left
+                toast.error('Failed to delete some contacts. Please try again.');
+                fetchContacts();
             } finally {
-                setLoading(false);
+                close();
             }
         }
     };
 
     const handleSearch = async (query: string, scope: SearchScope) => {
         if (!scope.contacts) {
-            alert('Search scope must include Contacts');
+            toast.error('Search scope must include Contacts');
             return;
         }
 
         setLoading(true);
         setShowAdvancedSearch(false);
-        setActiveContactId(null); // Clear selection
+        setActiveContactId(null);
 
         try {
             const response = await api.get(`/contacts?search=${encodeURIComponent(query)}`);
             setContacts(response.data);
             setActiveSearchQuery(query);
-            setCurrentView(null); // Clear any saved view since we are in search mode
+            setCurrentView(null);
         } catch (error) {
             console.error('Search failed:', error);
-            alert('An error occurred while searching.');
-            fetchContacts(); // Revert on error
+            toast.error('An error occurred while searching.');
+            fetchContacts();
         } finally {
             setLoading(false);
         }
@@ -647,7 +653,6 @@ const ContactsPage = () => {
                 onClose={() => setIsCreateModalOpen(false)}
                 onSuccess={() => {
                     fetchContacts();
-                    // Optional: Show success toast
                 }}
                 initialType="Contact"
             />
@@ -687,10 +692,10 @@ const ContactsPage = () => {
                 entityType="Contact"
                 onImportComplete={() => {
                     fetchContacts();
-                    // Keep modal open to show results, or close? The wizard handles its own state for results.
-                    // The user will close it manually.
                 }}
             />
+
+            {ConfirmComponent}
         </div>
     );
 };

@@ -4,6 +4,7 @@ import api from '../api/api';
 import { customFieldsApi } from '../api/customFieldsApi';
 import type { CustomField, CustomFieldType, CreateCustomFieldDto, UpdateCustomFieldDto, FieldOption } from '../types/CustomField.js';
 import { Plus, Trash2, Edit, Save, X, GripVertical } from 'lucide-react';
+import { useConfirm } from '../hooks/useConfirm';
 
 const fieldTypes: { value: CustomFieldType; label: string }[] = [
     { value: 'Text', label: 'Single Line Text' },
@@ -25,6 +26,7 @@ const fieldTypes: { value: CustomFieldType; label: string }[] = [
 const entityTypes = ['Contact', 'Company', 'Opportunity'];
 
 const CustomFieldsPage = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [activeEntity, setActiveEntity] = useState('Contact');
     const [fields, setFields] = useState<CustomField[]>([]);
     const [loading, setLoading] = useState(true);
@@ -69,14 +71,25 @@ const CustomFieldsPage = () => {
     };
 
     const handleDelete = async (id: number) => {
-        if (!confirm('Are you sure you want to delete this field? Data stored in this field will be lost.')) return;
-        try {
-            await customFieldsApi.delete(id);
-            toast.success('Field deleted successfully');
-            fetchFields();
-        } catch (error) {
-            console.error(error);
-            toast.error('Failed to delete field');
+        const confirmed = await confirm({
+            title: 'Delete Custom Field',
+            message: 'Are you sure you want to delete this field? Data stored in this field will be lost.',
+            confirmText: 'Delete Field',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await customFieldsApi.delete(id);
+                toast.success('Field deleted successfully');
+                fetchFields();
+            } catch (error) {
+                console.error(error);
+                toast.error('Failed to delete field');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -197,6 +210,7 @@ const CustomFieldsPage = () => {
                     }}
                 />
             )}
+            {ConfirmComponent}
         </div>
     );
 };

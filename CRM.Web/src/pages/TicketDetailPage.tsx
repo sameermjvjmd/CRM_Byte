@@ -8,6 +8,7 @@ import api from '../api/api';
 import toast from 'react-hot-toast';
 import AssignTicketModal from '../components/tickets/AssignTicketModal';
 import ChangeStatusModal from '../components/tickets/ChangeStatusModal';
+import { useConfirm } from '../hooks/useConfirm';
 
 interface TicketComment {
     id: number;
@@ -34,6 +35,7 @@ interface TicketDetail {
 }
 
 const TicketDetailPage = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
     const [ticket, setTicket] = useState<TicketDetail | null>(null);
@@ -62,17 +64,27 @@ const TicketDetailPage = () => {
     };
 
     const handleDeleteTicket = async () => {
-        if (!ticket || !window.confirm('Are you sure you want to delete this ticket? This action cannot be undone.')) return;
+        if (!ticket) return;
 
-        try {
-            setLoading(true);
-            await api.delete(`/tickets/${id}`);
-            toast.success('Ticket deleted successfully');
-            navigate('/tickets');
-        } catch (error) {
-            console.error('Error deleting ticket:', error);
-            toast.error('Failed to delete ticket');
-            setLoading(false);
+        const confirmed = await confirm({
+            title: 'Delete Ticket',
+            message: 'Are you sure you want to delete this ticket? This action cannot be undone.',
+            confirmText: 'Delete Ticket',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await api.delete(`/tickets/${id}`);
+                toast.success('Ticket deleted successfully');
+                navigate('/tickets');
+            } catch (error) {
+                console.error('Error deleting ticket:', error);
+                toast.error('Failed to delete ticket');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -305,6 +317,7 @@ const TicketDetailPage = () => {
                     }}
                 />
             )}
+            {ConfirmComponent}
         </div>
     );
 };

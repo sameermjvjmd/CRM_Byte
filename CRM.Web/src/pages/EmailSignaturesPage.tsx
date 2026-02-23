@@ -4,8 +4,10 @@ import type { EmailSignature, CreateEmailSignatureDto, UpdateEmailSignatureDto }
 import { emailApi } from '../api/emailApi';
 import EmailSignatureModal from '../components/email/EmailSignatureModal';
 import { toast } from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 const EmailSignaturesPage: React.FC = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [signatures, setSignatures] = useState<EmailSignature[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -49,13 +51,24 @@ const EmailSignaturesPage: React.FC = () => {
     };
 
     const handleDelete = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this signature?')) return;
-        try {
-            await emailApi.deleteSignature(id);
-            toast.success('Signature deleted');
-            fetchSignatures();
-        } catch (error) {
-            toast.error('Failed to delete signature');
+        const confirmed = await confirm({
+            title: 'Delete Signature',
+            message: 'Are you sure you want to delete this signature? This action cannot be undone.',
+            confirmText: 'Delete Signature',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await emailApi.deleteSignature(id);
+                toast.success('Signature deleted');
+                fetchSignatures();
+            } catch (error) {
+                toast.error('Failed to delete signature');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -200,6 +213,7 @@ const EmailSignaturesPage: React.FC = () => {
                 onSubmit={handleSubmit}
                 signature={selectedSignature}
             />
+            {ConfirmComponent}
         </div>
     );
 };

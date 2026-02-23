@@ -7,6 +7,8 @@ import {
     Building2, User, DollarSign, Calendar
 } from 'lucide-react';
 import CreateQuoteModal from '../components/CreateQuoteModal';
+import { toast } from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 interface Quote {
     id: number;
@@ -63,6 +65,7 @@ const statusConfig: Record<string, { color: string; icon: any; bg: string }> = {
 
 const QuotesPage = () => {
     const navigate = useNavigate();
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [quotes, setQuotes] = useState<Quote[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
@@ -102,14 +105,25 @@ const QuotesPage = () => {
     };
 
     const handleDelete = async (id: number) => {
-        if (!confirm('Are you sure you want to delete this quote?')) return;
+        const confirmed = await confirm({
+            title: 'Delete Quote',
+            message: 'Are you sure you want to delete this quote? This action cannot be undone.',
+            confirmText: 'Delete Quote',
+            type: 'delete'
+        });
 
-        try {
-            await api.delete(`/quotes/${id}`);
-            setQuotes(quotes.filter(q => q.id !== id));
-        } catch (error) {
-            console.error('Error deleting quote:', error);
-            alert('Failed to delete quote');
+        if (confirmed) {
+            try {
+                showLoading();
+                await api.delete(`/quotes/${id}`);
+                setQuotes(quotes.filter(q => q.id !== id));
+                toast.success('Quote deleted successfully');
+            } catch (error) {
+                console.error('Error deleting quote:', error);
+                toast.error('Failed to delete quote');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -117,9 +131,10 @@ const QuotesPage = () => {
         try {
             await api.post(`/quotes/${id}/duplicate`);
             fetchQuotes();
+            toast.success('Quote duplicated');
         } catch (error) {
             console.error('Error duplicating quote:', error);
-            alert('Failed to duplicate quote');
+            toast.error('Failed to duplicate quote');
         }
     };
 
@@ -130,10 +145,10 @@ const QuotesPage = () => {
         try {
             await api.post(`/quotes/${quote.id}/send`, { email });
             fetchQuotes();
-            alert('Quote sent successfully!');
+            toast.success('Quote sent successfully!');
         } catch (error) {
             console.error('Error sending quote:', error);
-            alert('Failed to send quote');
+            toast.error('Failed to send quote');
         }
     };
 
@@ -368,6 +383,7 @@ const QuotesPage = () => {
                     }}
                 />
             )}
+            {ConfirmComponent}
         </div>
     );
 };

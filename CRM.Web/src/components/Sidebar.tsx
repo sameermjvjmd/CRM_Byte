@@ -3,7 +3,7 @@ import {
     Home, Users, Building2, UsersRound, Briefcase, CheckSquare, History,
     BarChart3, Megaphone, Lightbulb, TrendingUp, Calendar, Search, Mail,
     Settings, Table, MessageSquare, Calculator, FileText, Cloud, Package, Zap, Layout, BookOpen,
-    GitBranch, LifeBuoy, X, Send, Inbox, PenSquare, Truck
+    GitBranch, LifeBuoy, X, Send, Inbox, PenSquare, Truck, Webhook
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -74,6 +74,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
         { path: '/admin/quote-templates', icon: FileText, label: 'Quote Templates' },
         { path: '/accounting', icon: Calculator, label: 'Accounting' },
         { path: '/admin/audit-logs', icon: History, label: 'Audit Logs' },
+        { path: '/admin/webhooks', icon: Webhook, label: 'Webhooks' },
     ];
 
     const helpItems = [

@@ -6,6 +6,8 @@ import {
     FileText, Edit2, MoreVertical, Briefcase,
     History, CheckCircle, XCircle, Phone, Users, Mail, CheckSquare, Package, Trash2, Plus
 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 import type { Opportunity } from '../types/opportunity';
 import UserFieldsTab from '../components/tabs/UserFieldsTab';
 import DocumentsTab from '../components/DocumentsTab';
@@ -17,6 +19,7 @@ import StageHistoryTimeline from '../components/pipeline/StageHistoryTimeline';
 const OpportunityDetailPage = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [opportunity, setOpportunity] = useState<Opportunity | null>(null);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<'Overview' | 'Activities' | 'History' | 'Documents' | 'CustomFields' | 'Products'>('Overview');
@@ -80,15 +83,28 @@ const OpportunityDetailPage = () => {
     }, [activeTab, id]);
 
     const handleDeleteProduct = async (productId: number) => {
-        if (!confirm('Are you sure you want to delete this product?')) return;
-        try {
-            await api.delete(`/opportunities/${id}/products/${productId}`);
-            fetchProducts();
-            // Refresh opportunity to update amount
-            const res = await api.get(`/opportunities/${id}`);
-            setOpportunity(res.data);
-        } catch (error) {
-            console.error('Error deleting product', error);
+        const confirmed = await confirm({
+            title: 'Remove Product',
+            message: 'Are you sure you want to remove this product from the opportunity?',
+            confirmText: 'Remove Product',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await api.delete(`/opportunities/${id}/products/${productId}`);
+                fetchProducts();
+                // Refresh opportunity to update amount
+                const res = await api.get(`/opportunities/${id}`);
+                setOpportunity(res.data);
+                toast.success('Product removed from opportunity');
+            } catch (error) {
+                console.error('Error deleting product', error);
+                toast.error('Failed to remove product');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -662,9 +678,7 @@ const OpportunityDetailPage = () => {
                     onClose={() => setIsQuoteModalOpen(false)}
                     onSuccess={() => {
                         setIsQuoteModalOpen(false);
-                        // Maybe switch to Activities tab to show new activity? Or navigate to Quotes?
-                        // For now just close.
-                        alert('Quote created successfully!');
+                        toast.success('Quote created successfully!');
                     }}
                     initialData={{
                         opportunityId: Number(id),
@@ -683,6 +697,7 @@ const OpportunityDetailPage = () => {
                     }}
                 />
             )}
+            {ConfirmComponent}
         </div>
     );
 };

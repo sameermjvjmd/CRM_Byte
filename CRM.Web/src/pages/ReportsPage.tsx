@@ -18,8 +18,10 @@ import { ContactsReportView, CompaniesReportView, OpportunitiesReportView, Activ
 import ScheduledReportsList from '../components/reports/ScheduledReportsList';
 import ScheduleReportModal from '../components/reports/ScheduleReportModal';
 import { ChevronDown, CalendarClock } from 'lucide-react';
+import { useConfirm } from '../hooks/useConfirm';
 
 const ReportsPage = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [activeTab, setActiveTab] = useState<'dashboard' | 'standard' | 'custom' | 'scheduled'>('dashboard');
     const [dashboardData, setDashboardData] = useState<DashboardSummary | null>(null);
     const [savedReports, setSavedReports] = useState<SavedReport[]>([]);
@@ -97,14 +99,25 @@ const ReportsPage = () => {
     };
 
     const handleDeleteReport = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this report?')) return;
-        try {
-            await reportsApi.deleteSavedReport(id);
-            toast.success('Report deleted');
-            fetchSavedReports();
-        } catch (error) {
-            console.error(error);
-            toast.error('Failed to delete report');
+        const confirmed = await confirm({
+            title: 'Delete Custom Report',
+            message: 'Are you sure you want to delete this report? This action cannot be undone.',
+            confirmText: 'Delete Report',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await reportsApi.deleteSavedReport(id);
+                toast.success('Report deleted');
+                fetchSavedReports();
+            } catch (error) {
+                console.error(error);
+                toast.error('Failed to delete report');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -517,6 +530,7 @@ const ReportsPage = () => {
                 standardReportName={scheduleTarget?.name}
                 savedReportId={scheduleTarget?.id}
             />
+            {ConfirmComponent}
         </div>
     );
 };

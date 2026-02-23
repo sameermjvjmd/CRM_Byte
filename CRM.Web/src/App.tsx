@@ -77,7 +77,9 @@ import UserGuidePage from './pages/UserGuidePage';
 import GlobalSearch from './components/search/GlobalSearch';
 import ProfilePage from './pages/ProfilePage';
 import AuditLogsPage from './pages/admin/AuditLogsPage';
+import WebhooksPage from './pages/admin/WebhooksPage';
 import O365CallbackPage from './pages/O365CallbackPage';
+import GmailCallbackPage from './pages/GmailCallbackPage';
 import { useGlobalSearch } from './hooks/useGlobalSearch';
 
 const AppContent = () => {
@@ -169,6 +171,7 @@ const AppContent = () => {
                             <Route path="/tools/define-fields" element={<ProtectedRoute><DefineFieldsPage /></ProtectedRoute>} />
 
                             <Route path="/auth/o365/callback" element={<O365CallbackPage />} />
+                            <Route path="/auth/gmail/callback" element={<GmailCallbackPage />} />
 
                             <Route path="/custom-tables" element={<ProtectedRoute><CustomTablesPage /></ProtectedRoute>} />
                             <Route path="/custom-tables/:id" element={<ProtectedRoute><CustomTableDetailPage /></ProtectedRoute>} />
@@ -288,6 +291,12 @@ const AppContent = () => {
                             <Route path="/admin/audit-logs" element={
                                 <ProtectedRoute requiredRole="Admin">
                                     <AuditLogsPage />
+                                </ProtectedRoute>
+                            } />
+
+                            <Route path="/admin/webhooks" element={
+                                <ProtectedRoute requiredRole="Admin">
+                                    <WebhooksPage />
                                 </ProtectedRoute>
                             } />
 

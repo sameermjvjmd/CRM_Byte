@@ -4,8 +4,10 @@ import type { EmailTemplate, CreateEmailTemplateDto, UpdateEmailTemplateDto } fr
 import { emailApi } from '../api/emailApi';
 import EmailTemplateModal from '../components/email/EmailTemplateModal';
 import { toast } from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 const EmailTemplatesPage: React.FC = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [templates, setTemplates] = useState<EmailTemplate[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -39,13 +41,25 @@ const EmailTemplatesPage: React.FC = () => {
     };
 
     const handleDelete = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this template?')) return;
-        try {
-            await emailApi.deleteTemplate(id);
-            toast.success('Template deleted');
-            fetchTemplates();
-        } catch (error) {
-            toast.error('Failed to delete template');
+        const confirmed = await confirm({
+            title: 'Delete Email Template',
+            message: 'Are you sure you want to delete this template?',
+            confirmText: 'Delete Template',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await emailApi.deleteTemplate(id);
+                toast.success('Template deleted');
+                fetchTemplates();
+            } catch (error) {
+                console.error(error);
+                toast.error('Failed to delete template');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -194,6 +208,7 @@ const EmailTemplatesPage: React.FC = () => {
                 onSubmit={handleSubmit}
                 template={selectedTemplate}
             />
+            {ConfirmComponent}
         </div>
     );
 };

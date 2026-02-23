@@ -3,6 +3,7 @@ import { CheckSquare, Plus, Filter, Calendar, User, Tag, Trash2, Loader2, Square
 import CreateModal from '../components/CreateModal';
 import api from '../api/api';
 import { toast } from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 interface Task {
     id: number;
@@ -18,6 +19,7 @@ interface Task {
 }
 
 const TasksPage = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [tasks, setTasks] = useState<Task[]>([]);
     const [loading, setLoading] = useState(true);
@@ -65,14 +67,25 @@ const TasksPage = () => {
     };
 
     const handleDelete = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this task?')) return;
-        try {
-            await api.delete(`/activities/${id}`);
-            toast.success('Task deleted');
-            setTasks(tasks.filter(t => t.id !== id));
-        } catch (error) {
-            console.error('Failed to delete task', error);
-            toast.error('Failed to delete task');
+        const confirmed = await confirm({
+            title: 'Delete Task',
+            message: 'Are you sure you want to delete this task?',
+            confirmText: 'Delete',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await api.delete(`/activities/${id}`);
+                toast.success('Task deleted');
+                setTasks(tasks.filter(t => t.id !== id));
+            } catch (error) {
+                console.error('Failed to delete task', error);
+                toast.error('Failed to delete task');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -205,6 +218,7 @@ const TasksPage = () => {
                 hideTabs={true}
                 templateData={{ activityType: 'To-Do' }}
             />
+            {ConfirmComponent}
         </div>
     );
 };
