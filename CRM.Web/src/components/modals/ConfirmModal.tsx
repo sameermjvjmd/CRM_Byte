@@ -85,7 +85,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
                 <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
 
-                <div className="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-200 animate-in zoom-in-95 duration-200">
+                <div className="relative z-10 inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-200 animate-in zoom-in-95 duration-200">
                     <div className="bg-white px-4 pt-6 pb-4 sm:p-8 sm:pb-6">
                         <div className="sm:flex sm:items-start">
                             <div className={`mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-2xl ${colors.iconBg} sm:mx-0 sm:h-12 sm:w-12 transition-all duration-500 hover:rotate-12`}>

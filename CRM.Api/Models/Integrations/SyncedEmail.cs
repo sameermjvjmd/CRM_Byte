@@ -14,6 +14,9 @@ namespace CRM.Api.Models.Integrations
         [MaxLength(255)]
         public string O365MessageId { get; set; } = string.Empty;
 
+        [MaxLength(50)]
+        public string? Provider { get; set; } // Office365, Google, etc.
+
         [MaxLength(500)]
         public string Subject { get; set; } = string.Empty;
 

@@ -2706,6 +2706,10 @@ namespace CRM.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("SyncDirection")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -2992,7 +2996,6 @@ namespace CRM.Api.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("OrderNumber")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 

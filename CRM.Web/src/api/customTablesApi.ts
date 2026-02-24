@@ -18,6 +18,7 @@ export interface CustomEntity {
     displayName: string;
     description?: string;
     fields: CustomTableField[];
+    records?: CustomTableRecord[];
     createdAt: string;
     createdBy: number;
 }
@@ -45,7 +46,12 @@ export const customTablesApi = {
     },
 
     create: async (data: Partial<CustomEntity>) => {
-        const response = await api.post<CustomEntity>('/custom-entities', data);
+        const payload = {
+            ...data,
+            fields: data.fields || [],
+            records: data.records || []
+        };
+        const response = await api.post<CustomEntity>('/custom-entities', payload);
         return response.data;
     },
 

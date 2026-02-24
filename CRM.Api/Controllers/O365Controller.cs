@@ -57,12 +57,12 @@ namespace CRM.Api.Controllers
         }
 
         [HttpGet("connect")]
-        public async Task<IActionResult> Connect()
+        public async Task<IActionResult> Connect([FromQuery] string? redirectUri)
         {
             var userId = GetCurrentUserId();
             var baseUrl = $"{Request.Scheme}://{Request.Host}";
-            var redirectUrl = $"{baseUrl}/auth/o365/callback";
-            var url = await _o365Service.GetAuthorizationUrlAsync(userId, redirectUrl);
+            var defaultRedirectUrl = $"{baseUrl}/auth/o365/callback";
+            var url = await _o365Service.GetAuthorizationUrlAsync(userId, redirectUri ?? defaultRedirectUrl);
             return Ok(new { url });
         }
 
@@ -71,11 +71,11 @@ namespace CRM.Api.Controllers
         {
             var userId = GetCurrentUserId();
             var baseUrl = $"{Request.Scheme}://{Request.Host}";
-            var redirectUrl = $"{baseUrl}/auth/o365/callback"; // Must match what was sent in Authorize
+            var defaultRedirectUrl = $"{baseUrl}/auth/o365/callback"; // Default for backward compatibility
             
             try 
             {
-                var integration = await _o365Service.RedeemCodeAsync(userId, request.Code, redirectUrl);
+                var integration = await _o365Service.RedeemCodeAsync(userId, request.Code, request.RedirectUri ?? defaultRedirectUrl);
                 return Ok(new { message = "Successfully connected to Office 365", email = integration.Email });
             }
             catch (Exception ex)
@@ -107,5 +107,6 @@ namespace CRM.Api.Controllers
     public class CallbackRequest
     {
         public string Code { get; set; } = string.Empty;
+        public string? RedirectUri { get; set; }
     }
 }

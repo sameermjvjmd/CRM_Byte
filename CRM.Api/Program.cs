@@ -62,6 +62,13 @@ builder.Services.AddScoped<CRM.Api.Services.Integrations.IO365ContactsService, C
 builder.Services.AddScoped<CRM.Api.Services.Integrations.IO365CalendarService, CRM.Api.Services.Integrations.O365CalendarService>();
 builder.Services.AddScoped<CRM.Api.Services.Integrations.IO365EmailService, CRM.Api.Services.Integrations.O365EmailService>();
 builder.Services.AddScoped<CRM.Api.Services.Email.GraphEmailService>();
+// Gmail Integration
+builder.Services.AddScoped<CRM.Api.Services.Integrations.IGmailService, CRM.Api.Services.Integrations.GmailService>();
+builder.Services.AddScoped<CRM.Api.Services.Email.GmailEmailService>();
+// Google Calendar & Gmail Email Sync (mirrors O365CalendarService / O365EmailService)
+builder.Services.AddScoped<CRM.Api.Services.Integrations.IGoogleCalendarService, CRM.Api.Services.Integrations.GoogleCalendarService>();
+builder.Services.AddScoped<CRM.Api.Services.Integrations.IGoogleEmailSyncService, CRM.Api.Services.Integrations.GoogleEmailSyncService>();
+
 
 // Existing Services
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -245,6 +252,7 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<ApplicationDbContext>();
+        Console.WriteLine($"[DEBUG] Connection: {context.Database.GetDbConnection().ConnectionString}");
         
         // EMERGENCY FIX: Manually create Quotes tables if missing
         try {

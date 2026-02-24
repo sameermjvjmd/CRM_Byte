@@ -54,7 +54,7 @@ namespace CRM.Api.Services.Integrations
 
             // Check if already synced
             var existingMapping = await _context.CalendarSyncMappings
-                .FirstOrDefaultAsync(m => m.ActivityId == activityId && m.UserId == userId);
+                .FirstOrDefaultAsync(m => m.ActivityId == activityId && m.UserId == userId && m.Provider == "Office365");
 
             string o365EventId;
 
@@ -108,7 +108,8 @@ namespace CRM.Api.Services.Integrations
                     O365EventId = o365EventId,
                     ChangeKey = changeKey,
                     LastSyncedAt = DateTime.UtcNow,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
+                    Provider = "Office365"
                 };
                 _context.CalendarSyncMappings.Add(existingMapping);
             }
@@ -125,7 +126,7 @@ namespace CRM.Api.Services.Integrations
         public async Task DeleteEventAsync(int activityId, int userId)
         {
             var mapping = await _context.CalendarSyncMappings
-                .FirstOrDefaultAsync(m => m.ActivityId == activityId && m.UserId == userId);
+                .FirstOrDefaultAsync(m => m.ActivityId == activityId && m.UserId == userId && m.Provider == "Office365");
 
             if (mapping == null) return;
 
@@ -246,7 +247,7 @@ namespace CRM.Api.Services.Integrations
 
                     // Check mapping
                     var mapping = await _context.CalendarSyncMappings
-                        .FirstOrDefaultAsync(m => m.O365EventId == o365Id && m.UserId == userId);
+                        .FirstOrDefaultAsync(m => m.O365EventId == o365Id && m.UserId == userId && m.Provider == "Office365");
 
                     if (mapping != null)
                     {
@@ -292,7 +293,8 @@ namespace CRM.Api.Services.Integrations
                             O365EventId = o365Id,
                             SyncDirection = "Both",
                             LastSyncedAt = DateTime.UtcNow,
-                            CreatedAt = DateTime.UtcNow
+                            CreatedAt = DateTime.UtcNow,
+                            Provider = "Office365"
                         };
                         _context.CalendarSyncMappings.Add(mapping);
                         createdCount++;

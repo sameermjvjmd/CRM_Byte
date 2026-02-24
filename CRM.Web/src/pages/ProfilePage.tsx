@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import profileApi, { type UpdateProfileRequest, type ChangePasswordRequest } from '../api/profileApi';
 import integrationsApi, { type O365ConnectionStatus, gmailApi, type GmailConnectionStatus } from '../api/integrationsApi';
+import api from '../api/api';
 import authApi from '../api/authApi';
 import { TwoFactorSetup } from '../components/auth/TwoFactorSetup';
 import { useConfirm } from '../hooks/useConfirm';
@@ -62,8 +63,7 @@ const LoginHistory = () => {
     );
 };
 
-const ConnectedApps = () => {
-    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
+const ConnectedApps = ({ confirm, close, showLoading }: { confirm: any, close: any, showLoading: any }) => {
     const [status, setStatus] = useState<O365ConnectionStatus | null>(null);
     const [gmailStatus, setGmailStatus] = useState<GmailConnectionStatus | null>(null);
     const [loading, setLoading] = useState(true);
@@ -240,7 +240,7 @@ const ConnectedApps = () => {
                 showLoading();
                 await gmailApi.disconnect();
                 toast.success("Gmail disconnected");
-                checkGmailStatus();
+                await checkGmailStatus();
             } catch (err) {
                 toast.error("Failed to disconnect Gmail");
             } finally {
@@ -270,6 +270,50 @@ const ConnectedApps = () => {
             toast.error("Failed to send test email via Gmail");
         } finally {
             setSendingTest(false);
+        }
+    };
+
+    const handleGmailSyncInbox = async (e: React.MouseEvent<HTMLButtonElement>) => {
+        const btn = e.currentTarget;
+        const originalText = btn.innerText;
+        btn.innerText = 'Syncing...';
+        btn.disabled = true;
+        try {
+            const response = await api.post('/google/email/sync');
+            const { newCount } = response.data;
+            toast.success(`Synced ${newCount} new emails!`);
+            btn.innerText = `Synced (${newCount})`;
+        } catch (err: any) {
+            const errorMessage = err.response?.data?.error || err.response?.data?.message || "Failed to sync Gmail inbox";
+            toast.error(errorMessage);
+            btn.innerText = 'Failed';
+        } finally {
+            setTimeout(() => {
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }, 3000);
+        }
+    };
+
+    const handleGoogleCalendarSync = async (e: React.MouseEvent<HTMLButtonElement>) => {
+        const btn = e.currentTarget;
+        const originalText = btn.innerText;
+        btn.innerText = 'Syncing...';
+        btn.disabled = true;
+        try {
+            const response = await api.post('/google/calendar/sync-all');
+            const { pulled, pushed } = response.data;
+            toast.success(`Calendar synced! ↓${pulled} ↑${pushed}`);
+            btn.innerText = 'Synced!';
+        } catch (err: any) {
+            const errorMessage = err.response?.data?.error || err.response?.data?.message || "Failed to sync Google Calendar";
+            toast.error(errorMessage);
+            btn.innerText = 'Failed';
+        } finally {
+            setTimeout(() => {
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }, 3000);
         }
     };
 
@@ -385,7 +429,19 @@ const ConnectedApps = () => {
                         )}
                     </div>
                     {gmailStatus?.isConnected ? (
-                        <div className="flex gap-3">
+                        <div className="flex flex-wrap gap-3">
+                            <button
+                                onClick={handleGoogleCalendarSync}
+                                className="px-4 py-2 bg-indigo-50 text-indigo-700 rounded-lg text-sm font-bold hover:bg-indigo-100 transition-colors border border-indigo-200"
+                            >
+                                Sync Calendar
+                            </button>
+                            <button
+                                onClick={handleGmailSyncInbox}
+                                className="px-4 py-2 bg-indigo-50 text-indigo-700 rounded-lg text-sm font-bold hover:bg-indigo-100 transition-colors border border-indigo-200"
+                            >
+                                Sync Inbox
+                            </button>
                             <button
                                 onClick={handleGmailSendTestEmail}
                                 disabled={sendingTest}
@@ -404,7 +460,6 @@ const ConnectedApps = () => {
                     )}
                 </div>
             </div>
-            {ConfirmComponent}
         </div>
     );
 };
@@ -694,7 +749,7 @@ const ProfilePage = () => {
                                 </div>
                             </div>
                         ) : (
-                            <ConnectedApps />
+                            <ConnectedApps confirm={confirm} close={close} showLoading={showLoading} />
                         )}
                     </div>
                 </div>

@@ -10,6 +10,7 @@ namespace CRM.Api.Services.Webhooks
     public interface IWebhookService
     {
         Task TriggerWebhookAsync(string eventType, object data);
+        Task TriggerSpecificWebhookAsync(int webhookId, string eventType, object data);
         Task<List<Webhook>> GetActiveWebhooksAsync();
         Task<Webhook?> GetWebhookAsync(int id);
         Task<Webhook> CreateWebhookAsync(Webhook webhook);
@@ -63,6 +64,31 @@ namespace CRM.Api.Services.Webhooks
             catch (Exception ex)
             {
                 _logger.LogError(ex, $"Error triggering webhooks for event: {eventType}");
+            }
+        }
+
+        /// <summary>
+        /// Trigger a specific webhook directly (ignores subscription list, but still respects IsActive)
+        /// </summary>
+        public async Task TriggerSpecificWebhookAsync(int webhookId, string eventType, object data)
+        {
+            try
+            {
+                var webhook = await _context.Webhooks.FindAsync(webhookId);
+                if (webhook == null || !webhook.IsActive)
+                {
+                    _logger.LogWarning($"Cannot trigger webhook {webhookId}: Not found or inactive");
+                    return;
+                }
+
+                _logger.LogInformation($"Directly triggering webhook {webhookId} for event: {eventType}");
+
+                // Trigger the webhook (fire and forget with retry logic)
+                _ = Task.Run(async () => await SendWebhookAsync(webhook, eventType, data));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error triggering specific webhook {webhookId} for event: {eventType}");
             }
         }
 

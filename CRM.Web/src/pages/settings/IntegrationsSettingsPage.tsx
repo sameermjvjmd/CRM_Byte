@@ -15,7 +15,9 @@ const IntegrationsSettingsPage = () => {
         // Client Creds managed by System
         enableContactSync: true,
         enableEmailSync: true,
-        enableCalendarSync: true
+        enableCalendarSync: true,
+        enableGoogleEmailSync: true,
+        enableGoogleCalendarSync: true
     });
 
     useEffect(() => {
@@ -30,7 +32,9 @@ const IntegrationsSettingsPage = () => {
                 setFormData({
                     enableContactSync: response.data.enableContactSync ?? true,
                     enableEmailSync: response.data.enableEmailSync ?? true,
-                    enableCalendarSync: response.data.enableCalendarSync ?? true
+                    enableCalendarSync: response.data.enableCalendarSync ?? true,
+                    enableGoogleEmailSync: response.data.enableGoogleEmailSync ?? true,
+                    enableGoogleCalendarSync: response.data.enableGoogleCalendarSync ?? true
                 });
             }
         } catch (err) {
@@ -240,6 +244,119 @@ const IntegrationsSettingsPage = () => {
                                             }, 2000);
                                         } catch (err) {
                                             alert('Failed to sync calendar.');
+                                            e.currentTarget.disabled = false;
+                                            e.currentTarget.innerText = 'Sync Now';
+                                        }
+                                    }}
+                                    className="px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-lg transition-colors border border-indigo-200"
+                                >
+                                    Sync Now
+                                </button>
+                            </label>
+                        </div>
+                    </div>
+
+                    {/* Google Workspace Section */}
+                    <div className="mt-12 flex items-center justify-between mb-6">
+                        <h2 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
+                            <div className="w-5 h-5 bg-white border border-slate-200 rounded flex items-center justify-center shrink-0" style={{ background: 'linear-gradient(135deg, #EA4335 25%, #FBBC04 50%, #34A853 75%, #4285F4 100%)' }}>
+                                <span className="text-white font-black text-[10px]">G</span>
+                            </div>
+                            Google Workspace
+                        </h2>
+                        <span className="px-3 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded-full border border-blue-100">
+                            Organization Level
+                        </span>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6 text-sm text-slate-700">
+                        <div className="flex items-start gap-3">
+                            <div className="p-1 bg-slate-200 rounded-full shrink-0">
+                                <span className="font-bold text-slate-600 block w-4 h-4 text-center leading-4">i</span>
+                            </div>
+                            <div className="space-y-2">
+                                <h4 className="font-bold text-slate-800">Managed Integration</h4>
+                                <p>
+                                    The Google integration allows users to sync their personal Gmail and Google Calendar.
+                                    Users can connect their accounts from their profile page.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="mt-8 border-t border-slate-200 pt-6">
+                        <h3 className="text-sm font-medium text-slate-900 mb-4">Feature Availability</h3>
+                        <div className="space-y-3">
+                            <label className="flex items-center gap-3 p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={formData.enableGoogleEmailSync}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, enableGoogleEmailSync: e.target.checked }))}
+                                    className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                />
+                                <div className="flex-1">
+                                    <span className="text-sm font-medium text-slate-700">Allow Gmail Sync</span>
+                                    <p className="text-xs text-slate-500">Allow users to sync emails with Gmail</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={async (e) => {
+                                        e.preventDefault();
+                                        try {
+                                            const btn = e.currentTarget;
+                                            const originalText = btn.innerText;
+                                            btn.innerText = 'Syncing...';
+                                            btn.disabled = true;
+                                            const response = await api.post('/google/email/sync');
+                                            const { newCount, linkedCount } = response.data;
+                                            btn.innerText = `Synced! ↓${newCount} (${linkedCount} Linked)`;
+                                            setTimeout(() => {
+                                                btn.innerText = originalText;
+                                                btn.disabled = false;
+                                            }, 5000);
+                                        } catch (err: any) {
+                                            const msg = err.response?.data?.error || err.response?.data?.message || 'Failed to sync Gmail. Ensure you are connected.';
+                                            alert(msg);
+                                            e.currentTarget.disabled = false;
+                                            e.currentTarget.innerText = 'Sync Now';
+                                        }
+                                    }}
+                                    className="px-4 py-1.5 text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg transition-all shadow-md shadow-indigo-200"
+                                >
+                                    Sync Now
+                                </button>
+                            </label>
+
+                            <label className="flex items-center gap-3 p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={formData.enableGoogleCalendarSync}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, enableGoogleCalendarSync: e.target.checked }))}
+                                    className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                />
+                                <div className="flex-1">
+                                    <span className="text-sm font-medium text-slate-700">Allow Google Calendar Sync</span>
+                                    <p className="text-xs text-slate-500">Allow users to sync meetings with Google Calendar</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={async (e) => {
+                                        e.preventDefault();
+                                        try {
+                                            const btn = e.currentTarget;
+                                            const originalText = btn.innerText;
+                                            btn.innerText = 'Syncing...';
+                                            btn.disabled = true;
+                                            const response = await api.post('/google/calendar/sync-all');
+                                            const { pulled, pushed } = response.data;
+                                            btn.innerText = `Synced! ↓${pulled} ↑${pushed}`;
+                                            setTimeout(() => {
+                                                btn.innerText = originalText;
+                                                btn.disabled = false;
+                                            }, 5000);
+                                        } catch (err: any) {
+                                            const msg = err.response?.data?.error || err.response?.data?.message || 'Failed to sync calendar.';
+                                            alert(msg);
                                             e.currentTarget.disabled = false;
                                             e.currentTarget.innerText = 'Sync Now';
                                         }

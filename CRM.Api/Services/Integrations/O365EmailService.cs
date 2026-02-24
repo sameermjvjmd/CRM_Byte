@@ -63,7 +63,7 @@ namespace CRM.Api.Services.Integrations
                     var o365Id = msg.GetProperty("id").GetString()!;
                     
                     // Check if already exists
-                    if (await _context.SyncedEmails.AnyAsync(e => e.O365MessageId == o365Id))
+                    if (await _context.SyncedEmails.AnyAsync(e => e.O365MessageId == o365Id && e.Provider == "Office365"))
                         continue;
 
                     var subject = msg.GetProperty("subject").GetString() ?? "(No Subject)";
@@ -117,6 +117,7 @@ namespace CRM.Api.Services.Integrations
                     var syncedEmail = new SyncedEmail
                     {
                         O365MessageId = o365Id,
+                        Provider = "Office365",
                         Subject = subject,
                         Body = bodyPreview,
                         SentAt = sentAt,

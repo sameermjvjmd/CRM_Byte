@@ -139,7 +139,7 @@ namespace CRM.Api.Controllers
             // Send Notifications
             try
             {
-                var assignedUser = await _context.Users.FindAsync(ticket.AssignedToUserId);
+                var assignedUser = await _context.TenantUsers.FindAsync(ticket.AssignedToUserId);
                 if (assignedUser != null)
                 {
                     await _emailService.SendEmailAsync(
@@ -205,7 +205,7 @@ namespace CRM.Api.Controllers
             {
                 try
                 {
-                    var newUser = await _context.Users.FindAsync(updateDto.AssignedToUserId);
+                    var newUser = await _context.TenantUsers.FindAsync(updateDto.AssignedToUserId);
                     if (newUser != null)
                     {
                         await _emailService.SendEmailAsync(

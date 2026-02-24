@@ -1183,5 +1183,13 @@ namespace CRM.Api.Controllers
         }
 
     }
-}
 
+    public class GroupExportDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public bool IsDynamic { get; set; }
+        public int MemberCount { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+}

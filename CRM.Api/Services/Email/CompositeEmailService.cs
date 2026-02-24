@@ -8,20 +8,26 @@ namespace CRM.Api.Services.Email
     {
         private readonly SmtpEmailService _smtpService;
         private readonly GraphEmailService _graphService;
+        private readonly GmailEmailService _gmailService;
         private readonly IO365Service _o365Service;
+        private readonly IGmailService _gmailIntegrationService;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ILogger<CompositeEmailService> _logger;
 
         public CompositeEmailService(
             SmtpEmailService smtpService,
             GraphEmailService graphService,
+            GmailEmailService gmailService,
             IO365Service o365Service,
+            IGmailService gmailIntegrationService,
             IHttpContextAccessor httpContextAccessor,
             ILogger<CompositeEmailService> logger)
         {
             _smtpService = smtpService;
             _graphService = graphService;
+            _gmailService = gmailService;
             _o365Service = o365Service;
+            _gmailIntegrationService = gmailIntegrationService;
             _httpContextAccessor = httpContextAccessor;
             _logger = logger;
         }
@@ -44,8 +50,8 @@ namespace CRM.Api.Services.Email
             var userId = GetCurrentUserId();
             if (userId.HasValue)
             {
-                var status = await _o365Service.GetConnectionStatusAsync(userId.Value);
-                if (status.IsConnected)
+                var o365status = await _o365Service.GetConnectionStatusAsync(userId.Value);
+                if (o365status.IsConnected)
                 {
                     try
                     {
@@ -54,7 +60,21 @@ namespace CRM.Api.Services.Email
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Failed to send via Graph API, falling back to SMTP.");
+                        _logger.LogError(ex, "Failed to send via Graph API, falling back.");
+                    }
+                }
+
+                var gmailStatus = await _gmailIntegrationService.GetConnectionStatusAsync(userId.Value);
+                if (gmailStatus.IsConnected)
+                {
+                    try
+                    {
+                        await _gmailService.SendEmailAsync(to, subject, body, isHtml);
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to send via Gmail API, falling back to SMTP.");
                     }
                 }
             }
@@ -67,8 +87,8 @@ namespace CRM.Api.Services.Email
             var userId = GetCurrentUserId();
              if (userId.HasValue)
             {
-                var status = await _o365Service.GetConnectionStatusAsync(userId.Value);
-                if (status.IsConnected)
+                var o365status = await _o365Service.GetConnectionStatusAsync(userId.Value);
+                if (o365status.IsConnected)
                 {
                     try 
                     {
@@ -81,7 +101,21 @@ namespace CRM.Api.Services.Email
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Failed to send via Graph API (Overload 2), falling back to SMTP.");
+                        _logger.LogError(ex, "Failed to send via Graph API (Overload 2), falling back.");
+                    }
+                }
+
+                var gmailStatus = await _gmailIntegrationService.GetConnectionStatusAsync(userId.Value);
+                if (gmailStatus.IsConnected)
+                {
+                    try
+                    {
+                        await _gmailService.SendEmailAsync(to, subject, body, isHtml, cc, bcc, attachmentPaths);
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to send via Gmail API (Overload 2), falling back to SMTP.");
                     }
                 }
             }
@@ -94,8 +128,8 @@ namespace CRM.Api.Services.Email
              var userId = GetCurrentUserId();
              if (userId.HasValue)
             {
-                var status = await _o365Service.GetConnectionStatusAsync(userId.Value);
-                if (status.IsConnected)
+                var o365status = await _o365Service.GetConnectionStatusAsync(userId.Value);
+                if (o365status.IsConnected)
                 {
                     try
                     {
@@ -103,7 +137,21 @@ namespace CRM.Api.Services.Email
                         return;
                     }
                     catch (Exception ex){ 
-                         _logger.LogError(ex, "Failed to send via Graph API (Overload 3 with Dictionary attachments), falling back to SMTP."); 
+                         _logger.LogError(ex, "Failed to send via Graph API (Overload 3 with Dictionary attachments), falling back."); 
+                    }
+                }
+
+                var gmailStatus = await _gmailIntegrationService.GetConnectionStatusAsync(userId.Value);
+                if (gmailStatus.IsConnected)
+                {
+                    try
+                    {
+                        await _gmailService.SendEmailAsync(to, subject, body, isHtml, cc, bcc, attachments);
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to send via Gmail API (Overload 3 with Dictionary attachments), falling back to SMTP.");
                     }
                 }
             }

@@ -3,10 +3,12 @@ import { useParams, Link } from 'react-router-dom';
 import { customTablesApi, type CustomEntity, type CustomTableField, type CustomTableRecord } from '../api/customTablesApi';
 import { Loader2, Plus, ArrowLeft, Settings, Trash2, Edit, Save, X, MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 const CustomTableDetailPage = () => {
     const { id } = useParams<{ id: string }>();
     const entityId = parseInt(id || '0');
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
 
     const [entity, setEntity] = useState<CustomEntity | null>(null);
     const [records, setRecords] = useState<CustomTableRecord[]>([]);
@@ -90,14 +92,24 @@ const CustomTableDetailPage = () => {
     };
 
     const handleDeleteField = async (fieldId: number) => {
-        if (!confirm('Start simple: Delete this field? Data in this column will be lost.')) return;
+        const confirmed = await confirm({
+            title: 'Delete Field',
+            message: 'Are you sure you want to delete this field? Data in this column will be lost forever.',
+            confirmText: 'Delete Field',
+            type: 'danger'
+        });
+        if (!confirmed) return;
+
         try {
+            showLoading();
             await customTablesApi.deleteField(entityId, fieldId);
             toast.success('Field deleted');
             const updatedEntity = await customTablesApi.getById(entityId);
             setEntity(updatedEntity);
         } catch (error) {
             toast.error('Failed to delete field');
+        } finally {
+            close();
         }
     };
 
@@ -126,13 +138,23 @@ const CustomTableDetailPage = () => {
     };
 
     const handleDeleteRecord = async (recordId: number) => {
-        if (!confirm('Delete this record?')) return;
+        const confirmed = await confirm({
+            title: 'Delete Record',
+            message: 'Are you sure you want to delete this record? This action cannot be undone.',
+            confirmText: 'Delete',
+            type: 'danger'
+        });
+        if (!confirmed) return;
+
         try {
+            showLoading();
             await customTablesApi.deleteRecord(entityId, recordId);
             toast.success('Record deleted');
             setRecords(records.filter(r => r.id !== recordId));
         } catch (error) {
             toast.error('Failed to delete record');
+        } finally {
+            close();
         }
     };
 
@@ -389,6 +411,8 @@ const CustomTableDetailPage = () => {
                     </div>
                 </div>
             )}
+
+            {ConfirmComponent}
         </div>
     );
 };

@@ -134,8 +134,8 @@ namespace CRM.Api.Controllers
                 if (webhook == null)
                     return NotFound(new { message = "Webhook not found" });
 
-                // Trigger a test event
-                await _webhookService.TriggerWebhookAsync("webhook.test", new
+                // Trigger a test event specifically for this webhook (bypasses subscription filter)
+                await _webhookService.TriggerSpecificWebhookAsync(id, "webhook.test", new
                 {
                     message = "This is a test webhook event",
                     webhook_id = id,
