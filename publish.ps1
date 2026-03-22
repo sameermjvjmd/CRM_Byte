@@ -23,10 +23,10 @@ Pop-Location
 # 3. Publish React App
 Write-Host "Building CRM.Web..." -ForegroundColor Cyan
 Push-Location $webPath
-npm install
+npm install --legacy-peer-deps
 npm run build
 if ($LASTEXITCODE -ne 0) { Write-Error "Web Build Failed"; exit 1 }
-Copy-Item -Path "$webPath\dist\*" -Destination "$outputDir\Web" -Recurse
+Copy-Item -Path "$webPath\dist\*" -Destination "$outputDir\Web" -Recurse -Force
 Pop-Location
 
 Write-Host "------------------------------------------------" -ForegroundColor Green

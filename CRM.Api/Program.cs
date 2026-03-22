@@ -54,6 +54,10 @@ builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddScoped<ITenantService, TenantService>();
 builder.Services.AddScoped<ITenantDbContextFactory, TenantDbContextFactory>();
 
+// Auto-migration: On startup, migrate ALL tenant databases to the latest schema
+builder.Services.AddSingleton<TenantMigrationService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TenantMigrationService>());
+
 // Auth Services
 builder.Services.AddScoped<IJwtService, JwtService>();
 // O365 Integration

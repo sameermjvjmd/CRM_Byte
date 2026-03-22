@@ -298,27 +298,6 @@ namespace CRM.Api.Data.Migrations
                     b.HasIndex("SeriesId");
 
                     b.ToTable("Activities");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            ContactId = 1,
-                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            EndTime = new DateTime(2026, 1, 15, 10, 30, 0, 0, DateTimeKind.Unspecified),
-                            HasReminder = false,
-                            IsAllDay = false,
-                            IsCompleted = false,
-                            IsPrivate = false,
-                            IsRecurring = false,
-                            Priority = "High",
-                            RecurrenceInterval = 1,
-                            ReminderMinutesBefore = 15,
-                            ReminderSent = false,
-                            StartTime = new DateTime(2026, 1, 15, 10, 0, 0, 0, DateTimeKind.Unspecified),
-                            Subject = "Introductory Call",
-                            Type = "Call"
-                        });
                 });
 
             modelBuilder.Entity("CRM.Api.Models.Article", b =>
@@ -1262,17 +1241,6 @@ namespace CRM.Api.Data.Migrations
                     b.HasIndex("ParentCompanyId");
 
                     b.ToTable("Companies");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Industry = "Technology",
-                            LastModifiedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Name = "ByteSymphony",
-                            Website = "https://bytesymphony.co.in"
-                        });
                 });
 
             modelBuilder.Entity("CRM.Api.Models.Contact", b =>
@@ -1402,23 +1370,6 @@ namespace CRM.Api.Data.Migrations
                     b.HasIndex("CompanyId");
 
                     b.ToTable("Contacts");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CompanyId = 1,
-                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "sameer.mj@gmail.com",
-                            FirstName = "Sameer",
-                            JobTitle = "CEO",
-                            LastModifiedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            LastName = "MJ",
-                            LeadScore = 0,
-                            LeadSource = "Direct",
-                            Phone = "1234567890",
-                            Status = "Active"
-                        });
                 });
 
             modelBuilder.Entity("CRM.Api.Models.ContactAddress", b =>
@@ -2587,16 +2538,6 @@ namespace CRM.Api.Data.Migrations
                     b.HasIndex("ParentGroupId");
 
                     b.ToTable("Groups");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Description = "High value clients",
-                            IsDynamic = false,
-                            Name = "VIP Customers"
-                        });
                 });
 
             modelBuilder.Entity("CRM.Api.Models.HistoryItem", b =>
@@ -2647,39 +2588,6 @@ namespace CRM.Api.Data.Migrations
                     b.HasIndex("OpportunityId");
 
                     b.ToTable("HistoryItems");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            ContactId = 1,
-                            Date = new DateTime(2026, 1, 2, 14, 0, 0, 0, DateTimeKind.Unspecified),
-                            DurationMinutes = 5,
-                            Regarding = "Follow-up on inquiry",
-                            Result = "Left Message",
-                            Type = "Call"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            ContactId = 1,
-                            Date = new DateTime(2026, 1, 5, 10, 0, 0, 0, DateTimeKind.Unspecified),
-                            Details = "Discussed needs for 100 users.",
-                            DurationMinutes = 0,
-                            Regarding = "Client requirements gathering",
-                            Result = "Completed",
-                            Type = "Note"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            ContactId = 1,
-                            Date = new DateTime(2026, 1, 8, 9, 30, 0, 0, DateTimeKind.Unspecified),
-                            DurationMinutes = 0,
-                            Regarding = "Proposal Document",
-                            Result = "Sent",
-                            Type = "EmailSent"
-                        });
                 });
 
             modelBuilder.Entity("CRM.Api.Models.Integrations.CalendarSyncMapping", b =>
@@ -2799,6 +2707,10 @@ namespace CRM.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTime>("SentAt")
                         .HasColumnType("datetime2");
@@ -4016,32 +3928,6 @@ namespace CRM.Api.Data.Migrations
                     b.HasIndex("ContactId");
 
                     b.ToTable("Opportunities");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Amount = 50000m,
-                            ContactId = 1,
-                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Currency = "USD",
-                            DaysInCurrentStage = 0,
-                            DealHealth = "Healthy",
-                            DealScore = 75,
-                            Description = "Full CRM suite for 100 users",
-                            ExpectedCloseDate = new DateTime(2026, 3, 31, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            ForecastCategory = "Commit",
-                            LastModifiedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Name = "Enterprise CRM implementation",
-                            NextAction = "Send proposal document",
-                            NextActionDate = new DateTime(2026, 1, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Probability = 75.0,
-                            Source = "Referral",
-                            Stage = "Proposal",
-                            TotalDaysToClose = 0,
-                            Type = "New Business",
-                            WeightedValue = 37500m
-                        });
                 });
 
             modelBuilder.Entity("CRM.Api.Models.OpportunityProduct", b =>
@@ -5220,38 +5106,6 @@ namespace CRM.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Users");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "admin@nexus-crm.io",
-                            FullName = "System Administrator",
-                            IsActive = true,
-                            Role = "Admin",
-                            Username = "admin"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "sameer.mj@gmail.com",
-                            FullName = "Sameer MJ",
-                            IsActive = true,
-                            Role = "Manager",
-                            Username = "sameer"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            CreatedAt = new DateTime(2026, 1, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "john.s@nexus-crm.io",
-                            FullName = "John Sales",
-                            IsActive = true,
-                            Role = "User",
-                            Username = "sales1"
-                        });
                 });
 
             modelBuilder.Entity("CRM.Api.Models.Webhook", b =>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Loader2, AlertCircle, CheckCircle, ArrowRight, ShieldCheck, Mail, Lock } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle, ArrowRight, ShieldCheck, Mail, Lock, MessageCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/api';
@@ -113,8 +113,8 @@ const LoginPage = () => {
             {/* Left Side - Visual Hero (Hidden on Mobile) */}
             <div className="hidden lg:flex w-1/2 relative bg-indigo-900 overflow-hidden text-white items-center justify-center">
                 {/* Abstract Background Elements */}
-                <div className="absolute inset-0 bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-800 opacity-90" />
-                <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=2070&auto=format&fit=crop')] bg-cover bg-center mix-blend-overlay opacity-20" />
+                <div className="absolute inset-0 bg-gradient-to-br from-indigo-700 via-violet-700 to-purple-900 opacity-85" />
+                <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1552664730-d307ca884978?q=80&w=2070&auto=format&fit=crop')] bg-cover bg-center mix-blend-overlay opacity-25" />
 
                 {/* Floating Shapes */}
                 <motion.div
@@ -145,18 +145,6 @@ const LoginPage = () => {
                         <p className="text-indigo-100 text-lg mb-8 leading-relaxed opacity-90">
                             Create invoices, manage tasks, and track your business growth with our comprehensive CRM solution.
                         </p>
-
-                        <div className="flex gap-4 justify-center">
-                            <div className="flex -space-x-3">
-                                {[1, 2, 3, 4].map((i) => (
-                                    <div key={i} className="w-10 h-10 rounded-full border-2 border-indigo-500 bg-indigo-200" />
-                                ))}
-                            </div>
-                            <div className="flex flex-col items-start justify-center">
-                                <div className="flex text-yellow-400 text-sm">★★★★★</div>
-                                <div className="text-xs text-indigo-200">Trusted by 2000+ teams</div>
-                            </div>
-                        </div>
                     </motion.div>
                 </div>
             </div>
@@ -426,10 +414,23 @@ const LoginPage = () => {
                         </>
                     )}
 
-                    <div className="mt-4 text-center">
-                        <a href="#" className="text-xs text-slate-400 hover:text-slate-600 transition-colors">
-                            Privacy Policy & Terms of Service
-                        </a>
+                    <div className="mt-6 border-t border-slate-100 pt-5">
+                        <p className="text-xs font-medium text-slate-500 text-center mb-3">Need help? Contact Support</p>
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 text-xs text-slate-600">
+                            <a href="mailto:info@bytesymphony.in" className="flex items-center gap-1.5 hover:text-indigo-600 transition-colors">
+                                <Mail className="w-3.5 h-3.5" />
+                                info@bytesymphony.in
+                            </a>
+                            <a href="https://wa.me/918075504757" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 hover:text-indigo-600 transition-colors">
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                WhatsApp / Call: +918075504757
+                            </a>
+                        </div>
+                        <div className="mt-4 text-center">
+                            <a href="#" className="text-xs text-slate-400 hover:text-slate-600 transition-colors">
+                                Privacy Policy & Terms of Service
+                            </a>
+                        </div>
                     </div>
                 </motion.div>
             </div>
