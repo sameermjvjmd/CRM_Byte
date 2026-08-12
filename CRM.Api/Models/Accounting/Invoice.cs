@@ -27,7 +27,6 @@ namespace CRM.Api.Models.Accounting
         public Company? Company { get; set; }
 
         public int? SubscriptionId { get; set; }
-        [NotMapped]
         public Subscription? Subscription { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

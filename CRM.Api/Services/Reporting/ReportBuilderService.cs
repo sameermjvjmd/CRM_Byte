@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using CRM.Api.Data;
 using CRM.Api.DTOs.Reporting;
 using CRM.Api.Models;
+using CRM.Api.Models.Accounting;
+using CRM.Api.Models.Marketing;
 using CRM.Api.Models.Reporting; // For SavedReport
 
 namespace CRM.Api.Services.Reporting
@@ -95,6 +97,30 @@ namespace CRM.Api.Services.Reporting
                     break;
                 case "Activities":
                     result = await RunActivitiesReport(request);
+                    break;
+                case "Invoices":
+                    result = await RunInvoicesReport(request);
+                    break;
+                case "Quotes":
+                    result = await RunQuotesReport(request);
+                    break;
+                case "Tickets":
+                    result = await RunTicketsReport(request);
+                    break;
+                case "Products":
+                    result = await RunProductsReport(request);
+                    break;
+                case "Campaigns":
+                    result = await RunCampaignsReport(request);
+                    break;
+                case "Payments":
+                    result = await RunPaymentsReport(request);
+                    break;
+                case "Subscriptions":
+                    result = await RunSubscriptionsReport(request);
+                    break;
+                case "Users":
+                    result = await RunUsersReport(request);
                     break;
                 default:
                     throw new ArgumentException($"Category '{request.Category}' not supported yet.");
@@ -432,8 +458,551 @@ namespace CRM.Api.Services.Reporting
         }
 
         // ===========================================
+        // INVOICES REPORT
+        // ===========================================
+        private async Task<ReportResultDto> RunInvoicesReport(ReportRunRequestDto request)
+        {
+            var query = _context.Invoices
+                .Include(i => i.Company)
+                .Include(i => i.Contact)
+                .AsQueryable();
+
+            if (request.Columns == null || !request.Columns.Any())
+            {
+                request.Columns = new List<string> { "InvoiceNumber", "Amount", "Status", "IssueDate", "DueDate", "Company", "CreatedAt" };
+            }
+
+            foreach (var filter in request.Filters)
+            {
+                if (string.IsNullOrWhiteSpace(filter.Value)) continue;
+
+                switch (filter.Field)
+                {
+                    case "InvoiceNumber": query = ApplyStringFilter(query, i => i.InvoiceNumber, filter); break;
+                    case "Status": query = ApplyStringFilter(query, i => i.Status, filter); break;
+                    case "Amount": query = ApplyNumberFilter(query, i => i.Amount, filter); break;
+                    case "Company": query = ApplyStringFilter(query, i => i.Company.Name, filter); break;
+                    case "Contact": query = ApplyStringFilter(query, i => i.Contact.FirstName, filter); break;
+                    case "IssueDate": query = ApplyDateFilter(query, i => i.IssueDate, filter); break;
+                    case "DueDate": query = ApplyDateFilter(query, i => i.DueDate, filter); break;
+                    case "CreatedAt": query = ApplyDateFilter(query, i => i.CreatedAt, filter); break;
+                }
+            }
+
+            if (request.Sorting != null && !string.IsNullOrWhiteSpace(request.Sorting.Field))
+            {
+                bool asc = request.Sorting.Direction == "asc";
+                switch (request.Sorting.Field)
+                {
+                    case "InvoiceNumber": query = asc ? query.OrderBy(i => i.InvoiceNumber) : query.OrderByDescending(i => i.InvoiceNumber); break;
+                    case "Amount": query = asc ? query.OrderBy(i => i.Amount) : query.OrderByDescending(i => i.Amount); break;
+                    case "Status": query = asc ? query.OrderBy(i => i.Status) : query.OrderByDescending(i => i.Status); break;
+                    case "IssueDate": query = asc ? query.OrderBy(i => i.IssueDate) : query.OrderByDescending(i => i.IssueDate); break;
+                    case "DueDate": query = asc ? query.OrderBy(i => i.DueDate) : query.OrderByDescending(i => i.DueDate); break;
+                    case "CreatedAt": query = asc ? query.OrderBy(i => i.CreatedAt) : query.OrderByDescending(i => i.CreatedAt); break;
+                    default: query = asc ? query.OrderBy(i => i.CreatedAt) : query.OrderByDescending(i => i.CreatedAt); break;
+                }
+            }
+            else
+            {
+                query = query.OrderByDescending(i => i.CreatedAt);
+            }
+
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .Skip((request.Page - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .ToListAsync();
+
+            var rows = items.Select(item =>
+            {
+                var row = new Dictionary<string, object>();
+                row["Id"] = item.Id;
+
+                foreach (var col in request.Columns)
+                {
+                    row[col] = col switch
+                    {
+                        "InvoiceNumber" => item.InvoiceNumber,
+                        "Amount" => item.Amount,
+                        "Status" => item.Status ?? "",
+                        "IssueDate" => item.IssueDate.ToString("yyyy-MM-dd"),
+                        "DueDate" => item.DueDate.ToString("yyyy-MM-dd"),
+                        "Company" => item.Company?.Name ?? "",
+                        "Contact" => item.Contact != null ? $"{item.Contact.FirstName} {item.Contact.LastName}" : "",
+                        "CreatedAt" => item.CreatedAt.ToString("yyyy-MM-dd"),
+                        _ => ""
+                    };
+                }
+                return row;
+            }).ToList();
+
+            return new ReportResultDto { Columns = request.Columns, Rows = rows, TotalCount = totalCount, Page = request.Page, PageSize = request.PageSize };
+        }
+
+        // ===========================================
+        // QUOTES REPORT
+        // ===========================================
+        private async Task<ReportResultDto> RunQuotesReport(ReportRunRequestDto request)
+        {
+            var query = _context.Quotes
+                .Include(q => q.Company)
+                .Include(q => q.Contact)
+                .AsQueryable();
+
+            if (request.Columns == null || !request.Columns.Any())
+            {
+                request.Columns = new List<string> { "Subject", "QuoteNumber", "Status", "Company", "Contact", "CreatedAt" };
+            }
+
+            foreach (var filter in request.Filters)
+            {
+                if (string.IsNullOrWhiteSpace(filter.Value)) continue;
+
+                switch (filter.Field)
+                {
+                    case "Subject": query = ApplyStringFilter(query, q => q.Subject, filter); break;
+                    case "QuoteNumber": query = ApplyStringFilter(query, q => q.QuoteNumber, filter); break;
+                    case "Status": query = ApplyStringFilter(query, q => q.Status, filter); break;
+                    case "Company": query = ApplyStringFilter(query, q => q.Company.Name, filter); break;
+                    case "Contact": query = ApplyStringFilter(query, q => q.Contact.FirstName, filter); break;
+                    case "CreatedAt": query = ApplyDateFilter(query, q => q.CreatedAt, filter); break;
+                }
+            }
+
+            if (request.Sorting != null && !string.IsNullOrWhiteSpace(request.Sorting.Field))
+            {
+                bool asc = request.Sorting.Direction == "asc";
+                switch (request.Sorting.Field)
+                {
+                    case "Subject": query = asc ? query.OrderBy(q => q.Subject) : query.OrderByDescending(q => q.Subject); break;
+                    case "QuoteNumber": query = asc ? query.OrderBy(q => q.QuoteNumber) : query.OrderByDescending(q => q.QuoteNumber); break;
+                    case "Status": query = asc ? query.OrderBy(q => q.Status) : query.OrderByDescending(q => q.Status); break;
+                    case "CreatedAt": query = asc ? query.OrderBy(q => q.CreatedAt) : query.OrderByDescending(q => q.CreatedAt); break;
+                    default: query = asc ? query.OrderBy(q => q.CreatedAt) : query.OrderByDescending(q => q.CreatedAt); break;
+                }
+            }
+            else
+            {
+                query = query.OrderByDescending(q => q.CreatedAt);
+            }
+
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .Skip((request.Page - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .ToListAsync();
+
+            var rows = items.Select(item =>
+            {
+                var row = new Dictionary<string, object>();
+                row["Id"] = item.Id;
+
+                foreach (var col in request.Columns)
+                {
+                    row[col] = col switch
+                    {
+                        "Subject" => item.Subject,
+                        "QuoteNumber" => item.QuoteNumber,
+                        "Status" => item.Status ?? "",
+                        "Company" => item.Company?.Name ?? "",
+                        "Contact" => item.Contact != null ? $"{item.Contact.FirstName} {item.Contact.LastName}" : "",
+                        "CreatedAt" => item.CreatedAt.ToString("yyyy-MM-dd"),
+                        _ => ""
+                    };
+                }
+                return row;
+            }).ToList();
+
+            return new ReportResultDto { Columns = request.Columns, Rows = rows, TotalCount = totalCount, Page = request.Page, PageSize = request.PageSize };
+        }
+
+        // ===========================================
+        // TICKETS REPORT
+        // ===========================================
+        private async Task<ReportResultDto> RunTicketsReport(ReportRunRequestDto request)
+        {
+            var query = _context.Tickets
+                .Include(t => t.Contact)
+                .Include(t => t.AssignedToUser)
+                .AsQueryable();
+
+            if (request.Columns == null || !request.Columns.Any())
+            {
+                request.Columns = new List<string> { "Subject", "Status", "Priority", "Contact", "AssignedToUser", "CreatedAt" };
+            }
+
+            foreach (var filter in request.Filters)
+            {
+                if (string.IsNullOrWhiteSpace(filter.Value)) continue;
+
+                switch (filter.Field)
+                {
+                    case "Subject": query = ApplyStringFilter(query, t => t.Subject, filter); break;
+                    case "Status": query = ApplyStringFilter(query, t => t.Status, filter); break;
+                    case "Priority": query = ApplyStringFilter(query, t => t.Priority, filter); break;
+                    case "Contact": query = ApplyStringFilter(query, t => t.Contact.FirstName, filter); break;
+                    case "CreatedAt": query = ApplyDateFilter(query, t => t.CreatedAt, filter); break;
+                }
+            }
+
+            if (request.Sorting != null && !string.IsNullOrWhiteSpace(request.Sorting.Field))
+            {
+                bool asc = request.Sorting.Direction == "asc";
+                switch (request.Sorting.Field)
+                {
+                    case "Subject": query = asc ? query.OrderBy(t => t.Subject) : query.OrderByDescending(t => t.Subject); break;
+                    case "Status": query = asc ? query.OrderBy(t => t.Status) : query.OrderByDescending(t => t.Status); break;
+                    case "Priority": query = asc ? query.OrderBy(t => t.Priority) : query.OrderByDescending(t => t.Priority); break;
+                    case "CreatedAt": query = asc ? query.OrderBy(t => t.CreatedAt) : query.OrderByDescending(t => t.CreatedAt); break;
+                    default: query = asc ? query.OrderBy(t => t.CreatedAt) : query.OrderByDescending(t => t.CreatedAt); break;
+                }
+            }
+            else
+            {
+                query = query.OrderByDescending(t => t.CreatedAt);
+            }
+
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .Skip((request.Page - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .ToListAsync();
+
+            var rows = items.Select(item =>
+            {
+                var row = new Dictionary<string, object>();
+                row["Id"] = item.Id;
+
+                foreach (var col in request.Columns)
+                {
+                    row[col] = col switch
+                    {
+                        "Subject" => item.Subject,
+                        "Status" => item.Status ?? "",
+                        "Priority" => item.Priority ?? "",
+                        "Contact" => item.Contact != null ? $"{item.Contact.FirstName} {item.Contact.LastName}" : "",
+                        "AssignedToUser" => item.AssignedToUser?.FullName ?? "",
+                        "CreatedAt" => item.CreatedAt.ToString("yyyy-MM-dd"),
+                        _ => ""
+                    };
+                }
+                return row;
+            }).ToList();
+
+            return new ReportResultDto { Columns = request.Columns, Rows = rows, TotalCount = totalCount, Page = request.Page, PageSize = request.PageSize };
+        }
+
+        // ===========================================
+        // PRODUCTS REPORT
+        // ===========================================
+        private async Task<ReportResultDto> RunProductsReport(ReportRunRequestDto request)
+        {
+            var query = _context.Products.AsQueryable();
+
+            if (request.Columns == null || !request.Columns.Any())
+                request.Columns = new List<string> { "Name", "SKU", "Category", "Price", "Currency", "IsActive", "CreatedAt" };
+
+            foreach (var filter in request.Filters)
+            {
+                if (string.IsNullOrWhiteSpace(filter.Value)) continue;
+                switch (filter.Field)
+                {
+                    case "Name": query = ApplyStringFilter(query, p => p.Name, filter); break;
+                    case "SKU": query = ApplyStringFilter(query, p => p.SKU, filter); break;
+                    case "Category": query = ApplyStringFilter(query, p => p.Category, filter); break;
+                    case "Currency": query = ApplyStringFilter(query, p => p.Currency, filter); break;
+                    case "CreatedAt": query = ApplyDateFilter(query, p => p.CreatedAt, filter); break;
+                }
+            }
+
+            if (request.Sorting != null && !string.IsNullOrWhiteSpace(request.Sorting.Field))
+            {
+                bool asc = request.Sorting.Direction == "asc";
+                query = request.Sorting.Field switch
+                {
+                    "Name" => asc ? query.OrderBy(p => p.Name) : query.OrderByDescending(p => p.Name),
+                    "Price" => asc ? query.OrderBy(p => p.Price) : query.OrderByDescending(p => p.Price),
+                    "Category" => asc ? query.OrderBy(p => p.Category) : query.OrderByDescending(p => p.Category),
+                    "CreatedAt" => asc ? query.OrderBy(p => p.CreatedAt) : query.OrderByDescending(p => p.CreatedAt),
+                    _ => query.OrderByDescending(p => p.CreatedAt)
+                };
+            }
+            else query = query.OrderByDescending(p => p.CreatedAt);
+
+            var totalCount = await query.CountAsync();
+            var items = await query.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize).ToListAsync();
+
+            var rows = items.Select(item =>
+            {
+                var row = new Dictionary<string, object> { ["Id"] = item.Id };
+                foreach (var col in request.Columns)
+                    row[col] = col switch
+                    {
+                        "Name" => item.Name,
+                        "SKU" => item.SKU ?? "",
+                        "Category" => item.Category ?? "",
+                        "Price" => item.Price,
+                        "Currency" => item.Currency ?? "USD",
+                        "IsActive" => item.IsActive,
+                        "CreatedAt" => item.CreatedAt.ToString("yyyy-MM-dd"),
+                        _ => ""
+                    };
+                return row;
+            }).ToList();
+
+            return new ReportResultDto { Columns = request.Columns, Rows = rows, TotalCount = totalCount, Page = request.Page, PageSize = request.PageSize };
+        }
+
+        // ===========================================
+        // CAMPAIGNS REPORT
+        // ===========================================
+        private async Task<ReportResultDto> RunCampaignsReport(ReportRunRequestDto request)
+        {
+            var query = _context.MarketingCampaigns.AsQueryable();
+
+            if (request.Columns == null || !request.Columns.Any())
+                request.Columns = new List<string> { "Name", "Type", "Status", "RecipientCount", "SentCount", "DeliveredCount", "OpenCount", "CreatedAt" };
+
+            foreach (var filter in request.Filters)
+            {
+                if (string.IsNullOrWhiteSpace(filter.Value)) continue;
+                switch (filter.Field)
+                {
+                    case "Name": query = ApplyStringFilter(query, c => c.Name, filter); break;
+                    case "Type": query = ApplyStringFilter(query, c => c.Type, filter); break;
+                    case "Status": query = ApplyStringFilter(query, c => c.Status, filter); break;
+                    case "CreatedAt": query = ApplyDateFilter(query, c => c.CreatedAt, filter); break;
+                }
+            }
+
+            if (request.Sorting != null && !string.IsNullOrWhiteSpace(request.Sorting.Field))
+            {
+                bool asc = request.Sorting.Direction == "asc";
+                query = request.Sorting.Field switch
+                {
+                    "Name" => asc ? query.OrderBy(c => c.Name) : query.OrderByDescending(c => c.Name),
+                    "Status" => asc ? query.OrderBy(c => c.Status) : query.OrderByDescending(c => c.Status),
+                    "CreatedAt" => asc ? query.OrderBy(c => c.CreatedAt) : query.OrderByDescending(c => c.CreatedAt),
+                    "RecipientCount" => asc ? query.OrderBy(c => c.RecipientCount) : query.OrderByDescending(c => c.RecipientCount),
+                    _ => query.OrderByDescending(c => c.CreatedAt)
+                };
+            }
+            else query = query.OrderByDescending(c => c.CreatedAt);
+
+            var totalCount = await query.CountAsync();
+            var items = await query.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize).ToListAsync();
+
+            var rows = items.Select(item =>
+            {
+                var row = new Dictionary<string, object> { ["Id"] = item.Id };
+                foreach (var col in request.Columns)
+                    row[col] = col switch
+                    {
+                        "Name" => item.Name,
+                        "Type" => item.Type ?? "",
+                        "Status" => item.Status ?? "",
+                        "RecipientCount" => item.RecipientCount,
+                        "SentCount" => item.SentCount,
+                        "DeliveredCount" => item.DeliveredCount,
+                        "OpenCount" => item.OpenCount,
+                        "CreatedAt" => item.CreatedAt.ToString("yyyy-MM-dd"),
+                        _ => ""
+                    };
+                return row;
+            }).ToList();
+
+            return new ReportResultDto { Columns = request.Columns, Rows = rows, TotalCount = totalCount, Page = request.Page, PageSize = request.PageSize };
+        }
+
+        // ===========================================
+        // PAYMENTS REPORT
+        // ===========================================
+        private async Task<ReportResultDto> RunPaymentsReport(ReportRunRequestDto request)
+        {
+            var query = _context.Payments.Include(p => p.Invoice).ThenInclude(i => i.Company).AsQueryable();
+
+            if (request.Columns == null || !request.Columns.Any())
+                request.Columns = new List<string> { "Amount", "PaymentMethod", "ReferenceNumber", "Company", "PaymentDate", "CreatedAt" };
+
+            foreach (var filter in request.Filters)
+            {
+                if (string.IsNullOrWhiteSpace(filter.Value)) continue;
+                switch (filter.Field)
+                {
+                    case "PaymentMethod": query = ApplyStringFilter(query, p => p.PaymentMethod, filter); break;
+                    case "ReferenceNumber": query = ApplyStringFilter(query, p => p.ReferenceNumber, filter); break;
+                    case "Amount": query = ApplyNumberFilter(query, p => p.Amount, filter); break;
+                    case "PaymentDate": query = ApplyDateFilter(query, p => p.PaymentDate, filter); break;
+                    case "CreatedAt": query = ApplyDateFilter(query, p => p.CreatedAt, filter); break;
+                }
+            }
+
+            if (request.Sorting != null && !string.IsNullOrWhiteSpace(request.Sorting.Field))
+            {
+                bool asc = request.Sorting.Direction == "asc";
+                query = request.Sorting.Field switch
+                {
+                    "Amount" => asc ? query.OrderBy(p => p.Amount) : query.OrderByDescending(p => p.Amount),
+                    "PaymentDate" => asc ? query.OrderBy(p => p.PaymentDate) : query.OrderByDescending(p => p.PaymentDate),
+                    "CreatedAt" => asc ? query.OrderBy(p => p.CreatedAt) : query.OrderByDescending(p => p.CreatedAt),
+                    _ => query.OrderByDescending(p => p.CreatedAt)
+                };
+            }
+            else query = query.OrderByDescending(p => p.CreatedAt);
+
+            var totalCount = await query.CountAsync();
+            var items = await query.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize).ToListAsync();
+
+            var rows = items.Select(item =>
+            {
+                var row = new Dictionary<string, object> { ["Id"] = item.Id };
+                foreach (var col in request.Columns)
+                    row[col] = col switch
+                    {
+                        "Amount" => item.Amount,
+                        "PaymentMethod" => item.PaymentMethod ?? "",
+                        "ReferenceNumber" => item.ReferenceNumber ?? "",
+                        "Company" => item.Invoice?.Company?.Name ?? "",
+                        "PaymentDate" => item.PaymentDate.ToString("yyyy-MM-dd"),
+                        "CreatedAt" => item.CreatedAt.ToString("yyyy-MM-dd"),
+                        _ => ""
+                    };
+                return row;
+            }).ToList();
+
+            return new ReportResultDto { Columns = request.Columns, Rows = rows, TotalCount = totalCount, Page = request.Page, PageSize = request.PageSize };
+        }
+
+        // ===========================================
+        // SUBSCRIPTIONS REPORT
+        // ===========================================
+        private async Task<ReportResultDto> RunSubscriptionsReport(ReportRunRequestDto request)
+        {
+            var query = _context.Subscriptions
+                .Include(s => s.Contact)
+                .Include(s => s.Company)
+                .Include(s => s.Product)
+                .AsQueryable();
+
+            if (request.Columns == null || !request.Columns.Any())
+                request.Columns = new List<string> { "Status", "BillingFrequency", "Price", "StartDate", "EndDate", "Company", "Contact", "CreatedAt" };
+
+            foreach (var filter in request.Filters)
+            {
+                if (string.IsNullOrWhiteSpace(filter.Value)) continue;
+                switch (filter.Field)
+                {
+                    case "Status": query = ApplyStringFilter(query, s => s.Status, filter); break;
+                    case "BillingFrequency": query = ApplyStringFilter(query, s => s.BillingFrequency, filter); break;
+                    case "Price": query = ApplyNumberFilter(query, s => s.Price, filter); break;
+                    case "CreatedAt": query = ApplyDateFilter(query, s => s.CreatedAt, filter); break;
+                }
+            }
+
+            if (request.Sorting != null && !string.IsNullOrWhiteSpace(request.Sorting.Field))
+            {
+                bool asc = request.Sorting.Direction == "asc";
+                query = request.Sorting.Field switch
+                {
+                    "Status" => asc ? query.OrderBy(s => s.Status) : query.OrderByDescending(s => s.Status),
+                    "Price" => asc ? query.OrderBy(s => s.Price) : query.OrderByDescending(s => s.Price),
+                    "StartDate" => asc ? query.OrderBy(s => s.StartDate) : query.OrderByDescending(s => s.StartDate),
+                    "CreatedAt" => asc ? query.OrderBy(s => s.CreatedAt) : query.OrderByDescending(s => s.CreatedAt),
+                    _ => query.OrderByDescending(s => s.CreatedAt)
+                };
+            }
+            else query = query.OrderByDescending(s => s.CreatedAt);
+
+            var totalCount = await query.CountAsync();
+            var items = await query.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize).ToListAsync();
+
+            var rows = items.Select(item =>
+            {
+                var row = new Dictionary<string, object> { ["Id"] = item.Id };
+                foreach (var col in request.Columns)
+                    row[col] = col switch
+                    {
+                        "Status" => item.Status ?? "",
+                        "BillingFrequency" => item.BillingFrequency ?? "",
+                        "Price" => item.Price,
+                        "StartDate" => item.StartDate.ToString("yyyy-MM-dd"),
+                        "EndDate" => item.EndDate?.ToString("yyyy-MM-dd") ?? "Ongoing",
+                        "Company" => item.Company?.Name ?? "",
+                        "Contact" => item.Contact != null ? $"{item.Contact.FirstName} {item.Contact.LastName}" : "",
+                        "Product" => item.Product?.Name ?? "",
+                        "CreatedAt" => item.CreatedAt.ToString("yyyy-MM-dd"),
+                        _ => ""
+                    };
+                return row;
+            }).ToList();
+
+            return new ReportResultDto { Columns = request.Columns, Rows = rows, TotalCount = totalCount, Page = request.Page, PageSize = request.PageSize };
+        }
+
+        // ===========================================
+        // USERS REPORT
+        // ===========================================
+        private async Task<ReportResultDto> RunUsersReport(ReportRunRequestDto request)
+        {
+            var query = _context.Users.AsQueryable();
+
+            if (request.Columns == null || !request.Columns.Any())
+                request.Columns = new List<string> { "FullName", "Email", "Role", "IsActive", "LastLogin", "CreatedAt" };
+
+            foreach (var filter in request.Filters)
+            {
+                if (string.IsNullOrWhiteSpace(filter.Value)) continue;
+                switch (filter.Field)
+                {
+                    case "FullName": query = ApplyStringFilter(query, u => u.FullName, filter); break;
+                    case "Email": query = ApplyStringFilter(query, u => u.Email, filter); break;
+                    case "Role": query = ApplyStringFilter(query, u => u.Role, filter); break;
+                    case "CreatedAt": query = ApplyDateFilter(query, u => u.CreatedAt, filter); break;
+                }
+            }
+
+            if (request.Sorting != null && !string.IsNullOrWhiteSpace(request.Sorting.Field))
+            {
+                bool asc = request.Sorting.Direction == "asc";
+                query = request.Sorting.Field switch
+                {
+                    "FullName" => asc ? query.OrderBy(u => u.FullName) : query.OrderByDescending(u => u.FullName),
+                    "Email" => asc ? query.OrderBy(u => u.Email) : query.OrderByDescending(u => u.Email),
+                    "Role" => asc ? query.OrderBy(u => u.Role) : query.OrderByDescending(u => u.Role),
+                    "CreatedAt" => asc ? query.OrderBy(u => u.CreatedAt) : query.OrderByDescending(u => u.CreatedAt),
+                    _ => query.OrderByDescending(u => u.CreatedAt)
+                };
+            }
+            else query = query.OrderByDescending(u => u.CreatedAt);
+
+            var totalCount = await query.CountAsync();
+            var items = await query.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize).ToListAsync();
+
+            var rows = items.Select(item =>
+            {
+                var row = new Dictionary<string, object> { ["Id"] = item.Id };
+                foreach (var col in request.Columns)
+                    row[col] = col switch
+                    {
+                        "FullName" => item.FullName,
+                        "Email" => item.Email,
+                        "Role" => item.Role ?? "",
+                        "IsActive" => item.IsActive,
+                        "LastLogin" => item.LastLogin?.ToString("yyyy-MM-dd HH:mm") ?? "Never",
+                        "CreatedAt" => item.CreatedAt.ToString("yyyy-MM-dd"),
+                        _ => ""
+                    };
+                return row;
+            }).ToList();
+
+            return new ReportResultDto { Columns = request.Columns, Rows = rows, TotalCount = totalCount, Page = request.Page, PageSize = request.PageSize };
+        }
+
+        // ===========================================
         // HELPERS
         // ===========================================
+
 
 
         // Correct implementation using Expression Trees to support EF Core translation:

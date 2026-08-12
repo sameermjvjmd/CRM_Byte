@@ -27,19 +27,27 @@ namespace CRM.Api.Controllers
             public string Prompt { get; set; } = string.Empty;
         }
 
+        public class AiReportMeta
+        {
+            public string Title { get; set; } = "AI Report";
+            public string Summary { get; set; } = "";
+            public string ChartSuggestion { get; set; } = "table";
+            public string? ChartLabelColumn { get; set; }
+            public string? ChartValueColumn { get; set; }
+        }
+
         public class AiReportResponse
         {
             public ReportRunRequestDto Config { get; set; } = new();
             public ReportResultDto Data { get; set; } = new();
+            public AiReportMeta Meta { get; set; } = new();
         }
 
         [HttpPost("generate")]
         public async Task<ActionResult<AiReportResponse>> GenerateReport([FromBody] AiReportRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Prompt))
-            {
                 return BadRequest("Prompt is required.");
-            }
 
             try
             {
@@ -48,23 +56,32 @@ namespace CRM.Api.Controllers
                 int tenantId = int.TryParse(tenantIdString, out var tid) ? tid : 1;
                 int userId = int.TryParse(userIdString, out var uid) ? uid : 1;
 
-                // 1. Ask Gemini to generate the report configuration based on natural language
-                var config = await _aiAnalyticsService.GenerateReportConfigAsync(request.Prompt, tenantId);
+                // 1. Ask Gemini to generate config (with meta)
+                var configBase = await _aiAnalyticsService.GenerateReportConfigAsync(request.Prompt, tenantId);
 
-                // 2. Execute the generated config against our actual database using existing ReportService
-                var data = await _reportService.ExecuteReportAsync(config, userId);
+                // 2. Execute config against real database
+                var data = await _reportService.ExecuteReportAsync(configBase, userId);
 
-                var response = new AiReportResponse
+                // 3. Build response — extract meta from extended config if available
+                var meta = new AiReportMeta();
+                if (configBase is AiReportConfigDto extConfig)
                 {
-                    Config = config,
-                    Data = data
-                };
+                    meta.Title = extConfig.Title;
+                    meta.Summary = extConfig.Summary;
+                    meta.ChartSuggestion = extConfig.ChartSuggestion;
+                    meta.ChartLabelColumn = extConfig.ChartLabelColumn;
+                    meta.ChartValueColumn = extConfig.ChartValueColumn;
+                }
 
-                return Ok(response);
+                return Ok(new AiReportResponse
+                {
+                    Config = configBase,
+                    Data = data,
+                    Meta = meta
+                });
             }
             catch (System.Exception ex)
             {
-                // In a production app, log the exception properly
                 return StatusCode(500, new { message = ex.Message });
             }
         }

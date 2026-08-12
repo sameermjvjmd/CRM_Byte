@@ -125,7 +125,7 @@ if (string.Equals(aiProvider, "OpenAI", StringComparison.OrdinalIgnoreCase))
 else if (string.Equals(aiProvider, "Gemini", StringComparison.OrdinalIgnoreCase))
 {
     var apiKey = builder.Configuration["AIProvider:GeminiApiKey"];
-    var modelName = builder.Configuration["AIProvider:ModelName"] ?? "gemini-1.5-flash";
+    var modelName = builder.Configuration["AIProvider:ModelName"] ?? "gemini-3.6-flash";
     builder.Services.AddScoped<CRM.Api.Services.AI.IAiCopilotService>(sp => 
     {
         var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();

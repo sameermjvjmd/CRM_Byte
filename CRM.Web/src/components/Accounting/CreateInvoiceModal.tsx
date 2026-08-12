@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Search, Globe } from 'lucide-react';
+import { X, Search, Globe, Calendar } from 'lucide-react';
 import { accountingApi, type CreateInvoiceDto } from '../../api/accountingApi';
 import { companiesApi, type Company } from '../../api/companiesApi';
 import GCCVatSelector, { type GCCVatResult } from '../gcc/GCCVatSelector';
@@ -23,6 +23,14 @@ const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({ isOpen, onClose
 
     useEffect(() => {
         if (isOpen) {
+            // ── Reset all state on every open ──
+            setError(null);
+            setAmount('');
+            setDueDate('');
+            setSelectedCompanyId(undefined);
+            setGccVat(null);
+            setInvoiceNumber(`INV-${Math.floor(1000 + Math.random() * 9000)}`);
+
             const fetchCompanies = async () => {
                 try {
                     const data = await companiesApi.getCompanies();
@@ -32,9 +40,9 @@ const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({ isOpen, onClose
                 }
             };
             fetchCompanies();
-            setInvoiceNumber(`INV-${Math.floor(1000 + Math.random() * 9000)}`);
         }
     }, [isOpen]);
+
 
     const handleSubmit = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
@@ -182,18 +190,24 @@ const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({ isOpen, onClose
                             <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">
                                 Due Date
                             </label>
-                            <input
-                                type="date"
-                                required
-                                value={dueDate}
-                                onChange={(e) => setDueDate(e.target.value)}
-                                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-semibold text-slate-700"
-                            />
+                            <div className="relative">
+                                <input
+                                    type="date"
+                                    required
+                                    value={dueDate}
+                                    onChange={(e) => setDueDate(e.target.value)}
+                                    className="w-full pl-4 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-semibold text-slate-700 [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:top-0"
+                                />
+                                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                    <Calendar className="w-5 h-5" />
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    {/* GCC VAT Panel */}
+                    {/* GCC VAT Panel — key forces full remount/reset when modal reopens */}
                     <GCCVatSelector
+                        key={invoiceNumber}
                         netAmount={parseFloat(amount) || 0}
                         onVatChange={setGccVat}
                     />
