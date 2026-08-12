@@ -4,6 +4,7 @@ import api from '../api/api';
 import { getPreferredCurrency, formatCurrency } from '../utils/formatters';
 import ProductPicker from './products/ProductPicker';
 import type { ProductSearchResult } from '../api/productsApi';
+import GCCVatSelector, { type GCCVatResult } from './gcc/GCCVatSelector';
 
 interface CreateQuoteModalProps {
     onClose: () => void;
@@ -32,6 +33,7 @@ const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalP
     });
     const [lineItems, setLineItems] = useState<any[]>(initialData?.lineItems || []);
     const [loading, setLoading] = useState(false);
+    const [gccVat, setGccVat] = useState<GCCVatResult | null>(null);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -351,6 +353,15 @@ const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalP
                             placeholder="Terms & conditions, delivery notes, etc."
                         />
                     </div>
+
+                    {/* GCC VAT Section */}
+                    <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                        <h3 className="text-xs font-black uppercase text-slate-400 tracking-widest mb-4">GCC Regional Tax</h3>
+                        <GCCVatSelector
+                            netAmount={calculateTotal()}
+                            onVatChange={setGccVat}
+                        />
+                    </div>
                 </form>
 
                 {/* Footer */}
@@ -358,7 +369,20 @@ const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalP
                     <div className="text-sm font-medium text-slate-500">
                         {lineItems.length} items
                     </div>
-                    <div className="flex gap-3">
+                    <div className="flex items-center gap-6">
+                        {gccVat?.enabled ? (
+                            <div className="text-right">
+                                <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">Net / VAT / Gross</div>
+                                <div className="text-sm font-black text-slate-700">
+                                    {formatCurrency(calculateTotal())} + <span className="text-emerald-600">{gccVat.vatAmount.toFixed(2)} {gccVat.currencySymbolEn} VAT</span> = <span className="text-emerald-700">{gccVat.grossAmount.toFixed(2)} {gccVat.currencySymbolEn}</span>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="text-right">
+                                <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">Quote Total</div>
+                                <div className="text-xl font-black text-indigo-600">{formatCurrency(calculateTotal())}</div>
+                            </div>
+                        )}
                         <button
                             type="button"
                             onClick={onClose}

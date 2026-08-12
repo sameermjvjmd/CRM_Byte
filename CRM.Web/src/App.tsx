@@ -28,6 +28,7 @@ import CompanyDetailPage from './pages/CompanyDetailPage';
 import GroupDetailPage from './pages/GroupDetailPage';
 import LoginPage from './pages/LoginPage';
 import TwoFactorChallengePage from './pages/auth/TwoFactorChallengePage';
+import RegisterTenantPage from './pages/RegisterTenantPage';
 import GCCCompliancePage from './pages/GCCCompliancePage';
 import { LanguageProvider } from './context/LanguageContext';
 import ToolsPage from './pages/ToolsPage';
