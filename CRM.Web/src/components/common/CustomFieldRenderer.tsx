@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { formatCurrency as globalFormatCurrency, getCurrencySymbol } from '../../utils/formatters';
 import type { CustomField, CustomFieldValue as CFValue } from '../../types/CustomField.js';
-import { ExternalLink, Mail, Phone as PhoneIcon, ChevronDown, ChevronRight } from 'lucide-react';
+import { ExternalLink, Mail, Phone as PhoneIcon, ChevronDown, ChevronRight, Calendar, Clock, Search, X } from 'lucide-react';
 
 // Re-export for backward compatibility
 export interface CustomFieldDefinition extends CustomField { }
@@ -80,7 +81,7 @@ export const CustomFieldRenderer: React.FC<CustomFieldRendererProps> = ({
     const formatCurrency = (value: any) => {
         if (!value && value !== 0) return '';
         const num = parseFloat(value);
-        return isNaN(num) ? value : `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        return isNaN(num) ? value : globalFormatCurrency(num);
     };
 
     // Helper to format percentage
@@ -399,7 +400,7 @@ export const CustomFieldRenderer: React.FC<CustomFieldRendererProps> = ({
             case 'Currency':
                 return (
                     <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-sm">$</span>
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-sm">{getCurrencySymbol()}</span>
                         <input
                             type="number"
                             step="0.01"

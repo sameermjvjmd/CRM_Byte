@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Save, CheckCircle, RefreshCcw, Layout, Palette, Image as ImageIcon, FileText, Loader2, AlertCircle } from 'lucide-react';
+import { Edit2, Plus, Trash2, Settings, Eye, Check, X, Smartphone, Monitor, ChevronRight } from 'lucide-react';
 import api from '../../api/api';
 import quoteTemplateApi from '../../api/quoteTemplateApi';
 import type { QuoteTemplate } from '../../types/QuoteTemplate';
+import { formatCurrency } from '../../utils/formatters';
 import { toast } from 'react-hot-toast';
 
 const QuoteTemplatesPage = () => {
@@ -292,9 +294,9 @@ const QuoteTemplatesPage = () => {
                                     </td>
                                     {template.showSku && <td className="py-3 px-3 opacity-80">SRV-00{i}</td>}
                                     {template.showQuantity && <td className="py-3 px-3 text-right">{i * 2}</td>}
-                                    <td className="py-3 px-3 text-right">$150.00</td>
+                                    <td className="py-3 px-3 text-right">{formatCurrency(150.00)}</td>
                                     {template.showDiscountColumn && <td className="py-3 px-3 text-right">0%</td>}
-                                    <td className="py-3 px-3 text-right font-bold">${(150 * i * 2).toFixed(2)}</td>
+                                    <td className="py-3 px-3 text-right font-bold">{formatCurrency(150 * i * 2)}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -305,17 +307,17 @@ const QuoteTemplatesPage = () => {
                         <div className="w-1/3 space-y-2">
                             <div className="flex justify-between text-sm">
                                 <span className="opacity-70">Subtotal</span>
-                                <span className="font-bold">$1,000.00</span>
+                                <span className="font-bold">{formatCurrency(1000)}</span>
                             </div>
                             {template.showTaxSummary && (
                                 <div className="flex justify-between text-sm">
                                     <span className="opacity-70">Tax (10%)</span>
-                                    <span className="font-bold">$100.00</span>
+                                    <span className="font-bold">{formatCurrency(100)}</span>
                                 </div>
                             )}
                             <div className="flex justify-between text-lg font-bold border-t pt-2 mt-2" style={{ borderColor: template.primaryColor, color: template.primaryColor }}>
                                 <span>Total</span>
-                                <span>$1,100.00</span>
+                                <span>{formatCurrency(1100)}</span>
                             </div>
                         </div>
                     </div>

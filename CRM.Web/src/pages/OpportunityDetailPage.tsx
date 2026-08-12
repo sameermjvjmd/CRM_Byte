@@ -15,6 +15,7 @@ import CreateModal from '../components/CreateModal';
 import CloseOpportunityModal from '../components/CloseOpportunityModal';
 import CreateQuoteModal from '../components/CreateQuoteModal';
 import StageHistoryTimeline from '../components/pipeline/StageHistoryTimeline';
+import { formatCurrency } from '../utils/formatters';
 
 const OpportunityDetailPage = () => {
     const { id } = useParams();
@@ -117,7 +118,7 @@ const OpportunityDetailPage = () => {
     if (!opportunity) return <div className="p-8 text-red-500">Opportunity not found.</div>;
 
     const formatDate = (dateStr?: string) => dateStr ? new Date(dateStr).toLocaleDateString() : 'N/A';
-    const formatCurrency = (val?: number) => val ? `$${val.toLocaleString()}` : '$0';
+    const formatOppCurrency = (val?: number) => val ? formatCurrency(val) : formatCurrency(0);
 
     return (
         <div className="flex flex-col h-full bg-[#F8FAFC]">
@@ -138,7 +139,7 @@ const OpportunityDetailPage = () => {
                             </span>
                         </div>
                         <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-0.5">
-                            {formatCurrency(opportunity.amount)} • {opportunity.probability}% Probability • Close: {formatDate(opportunity.expectedCloseDate)}
+                            {formatOppCurrency(opportunity.amount)} • {opportunity.probability}% Probability • Close: {formatDate(opportunity.expectedCloseDate)}
                         </div>
                     </div>
                 </div>
@@ -185,7 +186,7 @@ const OpportunityDetailPage = () => {
                         </div>
 
                         <div className="space-y-4">
-                            <InfoRow label="Amount" value={formatCurrency(opportunity.amount)} />
+                            <InfoRow label="Amount" value={formatOppCurrency(opportunity.amount)} />
                             {opportunity.actualCloseDate ? (
                                 <InfoRow label="Actual Close" value={formatDate(opportunity.actualCloseDate)} />
                             ) : (
@@ -554,15 +555,15 @@ const OpportunityDetailPage = () => {
                                                                 {p.productCode && <div className="text-[10px] text-slate-400">{p.productCode}</div>}
                                                             </td>
                                                             <td className="px-4 py-3 text-right font-medium text-slate-600">{p.quantity}</td>
-                                                            <td className="px-4 py-3 text-right font-medium text-slate-600">{formatCurrency(p.unitPrice)}</td>
+                                                            <td className="px-4 py-3 text-right font-medium text-slate-600">{formatOppCurrency(p.unitPrice)}</td>
                                                             <td className="px-4 py-3 text-right font-medium text-slate-600">
                                                                 {p.discount > 0 ? (
                                                                     <span className="text-red-500">
-                                                                        -{p.discountType === 'Percentage' ? `${p.discount}%` : formatCurrency(p.discount)}
+                                                                        -{p.discountType === 'Percentage' ? `${p.discount}%` : formatOppCurrency(p.discount)}
                                                                     </span>
                                                                 ) : '-'}
                                                             </td>
-                                                            <td className="px-4 py-3 text-right font-bold text-slate-800">{formatCurrency(p.totalPrice)}</td>
+                                                            <td className="px-4 py-3 text-right font-bold text-slate-800">{formatOppCurrency(p.totalPrice)}</td>
                                                             <td className="px-4 py-3 text-center">
                                                                 <button onClick={() => handleDeleteProduct(p.id)} className="text-slate-300 hover:text-red-500 transition-colors">
                                                                     <Trash2 size={14} />
@@ -573,7 +574,7 @@ const OpportunityDetailPage = () => {
                                                     <tr className="bg-slate-50 font-bold">
                                                         <td colSpan={4} className="px-4 py-3 text-right text-slate-500 uppercase tracking-widest text-[10px]">Total Value</td>
                                                         <td className="px-4 py-3 text-right text-indigo-600">
-                                                            {formatCurrency(products.reduce((sum, p) => sum + p.totalPrice, 0))}
+                                                            {formatOppCurrency(products.reduce((sum, p) => sum + p.totalPrice, 0))}
                                                         </td>
                                                         <td></td>
                                                     </tr>

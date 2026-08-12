@@ -6,7 +6,7 @@ import {
     PieChart as RePieChart, Pie, Cell
 } from 'recharts';
 import { reportsApi } from '../../api/reportsApi';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, getCurrencySymbol } from '../../utils/formatters';
 
 const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#14b8a6'];
 
@@ -136,7 +136,7 @@ export const CompaniesReportView = ({ onBack }: ViewProps) => {
                     <BarChart data={data.topByRevenue} margin={{ bottom: 50 }}>
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="name" angle={-45} textAnchor="end" interval={0} height={60} tick={{ fontSize: 10 }} />
-                        <YAxis tickFormatter={(val) => `$${val / 1000}k`} />
+                        <YAxis tickFormatter={(val) => `${getCurrencySymbol()}${val / 1000}k`} />
                         <Tooltip formatter={(val: any) => formatCurrency(val)} />
                         <Bar dataKey="revenue" fill="#10b981" radius={[4, 4, 0, 0]} />
                     </BarChart>
@@ -193,7 +193,7 @@ export const OpportunitiesReportView = ({ onBack }: ViewProps) => {
                     <BarChart data={data.bySource}>
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="source" />
-                        <YAxis tickFormatter={(val) => `$${val / 1000}k`} />
+                        <YAxis tickFormatter={(val) => `${getCurrencySymbol()}${val / 1000}k`} />
                         <Tooltip formatter={(val: any) => formatCurrency(val)} />
                         <Bar dataKey="value" name="Total Value" fill="#6366f1" radius={[4, 4, 0, 0]} />
                     </BarChart>

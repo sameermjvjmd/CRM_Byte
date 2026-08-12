@@ -3,7 +3,7 @@ import {
     Home, Users, Building2, UsersRound, Briefcase, CheckSquare, History,
     BarChart3, Megaphone, Lightbulb, TrendingUp, Calendar, Search, Mail,
     Settings, Table, MessageSquare, Calculator, FileText, Cloud, Package, Zap, Layout, BookOpen,
-    GitBranch, LifeBuoy, X, Send, Inbox, PenSquare, Truck, Webhook
+    GitBranch, LifeBuoy, X, Send, Inbox, PenSquare, Truck, Webhook, DollarSign, Sparkles
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -29,6 +29,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
         { path: '/opportunities', icon: Briefcase, label: 'Opportunities' },
         { path: '/opportunities/analytics', icon: BarChart3, label: 'Pipeline' },
         { path: '/opportunities/forecast', icon: TrendingUp, label: 'Forecast' },
+        { path: '/ai-intelligence', icon: Sparkles, label: 'AI Intelligence' },
         { path: '/contacts', icon: Users, label: 'Contacts' },
         { path: '/companies', icon: Building2, label: 'Companies' },
         { path: '/groups', icon: UsersRound, label: 'Groups' },
@@ -60,6 +61,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
     ];
 
     const analyticsItems = [
+        { path: '/analytics/ai', icon: Sparkles, label: 'AI Analytics' },
         { path: '/reports', icon: BarChart3, label: 'Reports' },
         { path: '/insight', icon: Lightbulb, label: 'Insights' },
         { path: '/lookup', icon: Search, label: 'Lookup' },
@@ -68,6 +70,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
     const systemItems = [
         { path: '/workflows', icon: GitBranch, label: 'Workflows' },
         { path: '/settings/integrations', icon: Cloud, label: 'Integrations' },
+        { path: '/settings/currencies', icon: DollarSign, label: 'Manage Currencies' },
         { path: '/tools', icon: Settings, label: 'Settings' },
         { path: '/custom-tables', icon: Table, label: 'Custom Tables' },
         { path: '/admin/custom-fields', icon: Layout, label: 'Custom Fields' },
@@ -116,7 +119,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
             `}>
                 {/* Mobile Header */}
                 <div className="lg:hidden flex items-center justify-between p-4 border-b border-[#34495E]">
-                    <span className="font-black text-lg">RELAVO</span>
+                    <img src="/logo.jpg" alt="Relavo CRM" className="h-8 object-contain" />
                     <button onClick={onClose} className="p-2 hover:bg-[#34495E] rounded-lg">
                         <X size={20} />
                     </button>
@@ -134,7 +137,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                 {/* Relavo CRM Footer */}
                 <div className="p-4 mt-auto border-t border-[#34495E]">
                     <div className="flex items-center gap-3 p-3 rounded-lg bg-[#1a252f] hover:bg-[#253340] transition-all cursor-pointer group">
-                        <div className="w-8 h-8 rounded bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold">R</div>
+                        <img src="/favicon.jpg" alt="Relavo CRM" className="w-8 h-8 rounded object-cover" />
                         <div className="flex-1">
                             <div className="text-xs font-black text-white">Relavo CRM</div>
                             <div className="text-[9px] font-bold text-slate-400">Pro Edition</div>

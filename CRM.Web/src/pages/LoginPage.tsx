@@ -136,9 +136,7 @@ const LoginPage = () => {
                         transition={{ duration: 0.8 }}
                     >
                         <div className="flex items-center justify-center gap-4 mb-8">
-                            <div className="w-16 h-16 bg-white/10 backdrop-blur-lg rounded-2xl flex items-center justify-center border border-white/20 shadow-2xl">
-                                <span className="text-3xl font-black tracking-tighter">Re</span>
-                            </div>
+                            <img src="/favicon.jpg" alt="Relavo Logo" className="w-16 h-16 rounded-2xl shadow-2xl border border-white/20 object-cover" />
                             <span className="text-5xl font-bold tracking-tight text-white">Relavo</span>
                         </div>
                         <h1 className="text-4xl font-bold mb-6 leading-tight">Welcome to the Future of <br /><span className="text-indigo-200">Management</span></h1>

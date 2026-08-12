@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, AlertCircle } from 'lucide-react';
+import { formatCurrency, getCurrencySymbol } from '../../utils/formatters';
 import api from '../../api/api';
 import toast from 'react-hot-toast';
 
@@ -167,7 +168,7 @@ const QuotaSettingsModal: React.FC<QuotaSettingsModalProps> = ({ isOpen, onClose
                                 <div key={index} className="space-y-1">
                                     <label className="text-xs font-medium text-slate-600 block">{monthNames[index]}</label>
                                     <div className="relative">
-                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">{getCurrencySymbol()}</span>
                                         <input
                                             type="number"
                                             value={quota.amount}
@@ -183,7 +184,7 @@ const QuotaSettingsModal: React.FC<QuotaSettingsModalProps> = ({ isOpen, onClose
 
                     <div className="mt-6 flex items-center gap-2 p-3 bg-blue-50 text-blue-700 text-sm rounded-lg">
                         <AlertCircle size={16} />
-                        <p>Total Annual Quota: <strong>${quotas.reduce((sum, q) => sum + q.amount, 0).toLocaleString()}</strong></p>
+                        <p>Total Annual Quota: <strong>{formatCurrency(quotas.reduce((sum, q) => sum + q.amount, 0))}</strong></p>
                     </div>
                 </div>
 

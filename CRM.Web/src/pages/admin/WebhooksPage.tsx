@@ -102,7 +102,7 @@ export default function WebhooksPage() {
                         Webhooks
                     </h1>
                     <p className="mt-1 text-sm text-gray-500">
-                        Configure external endpoints to receive real-time HTTP POST notifications when events occur in Nexus CRM.
+                        Configure external endpoints to receive real-time HTTP POST notifications when events occur in Relavo CRM.
                     </p>
                 </div>
                 <button

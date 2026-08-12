@@ -3,8 +3,9 @@ import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, LineChart, Line, Legend
 } from 'recharts';
-import { TrendingUp, DollarSign, Target, Award, Loader2, Activity, Clock } from 'lucide-react';
+import { TrendingUp, Wallet, Target, Award, Loader2, Activity, Clock } from 'lucide-react';
 import api from '../api/api';
+import { formatCurrency, getCurrencySymbol } from '../utils/formatters';
 
 interface PipelineStats {
     totalDeals: number;
@@ -93,8 +94,6 @@ const PipelineAnalyticsPage = () => {
         }
     };
 
-    const formatCurrency = (value: number) =>
-        new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
 
     if (loading) {
         return (
@@ -125,7 +124,7 @@ const PipelineAnalyticsPage = () => {
                 {/* Stats Cards */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                     <StatCard
-                        icon={<DollarSign className="text-emerald-500" />}
+                        icon={<Wallet className="text-emerald-500" />}
                         title="Total Pipeline"
                         value={formatCurrency(stats?.totalValue || 0)}
                         subtitle={`Weighted: ${formatCurrency(stats?.weightedValue || 0)}`}
@@ -196,7 +195,7 @@ const PipelineAnalyticsPage = () => {
                             <BarChart data={stageData}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                                 <XAxis dataKey="stage" tick={{ fontSize: 11 }} />
-                                <YAxis tickFormatter={(v) => `$${v / 1000}k`} />
+                                <YAxis tickFormatter={(v) => `${getCurrencySymbol()}${v / 1000}k`} />
                                 <Tooltip
                                     formatter={(value: any) => formatCurrency(Number(value))}
                                     contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }}
@@ -291,7 +290,7 @@ const PipelineAnalyticsPage = () => {
                             <LineChart data={forecast}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                                 <XAxis dataKey="monthName" tick={{ fontSize: 11 }} />
-                                <YAxis tickFormatter={(v) => `$${v / 1000}k`} />
+                                <YAxis tickFormatter={(v) => `${getCurrencySymbol()}${v / 1000}k`} />
                                 <Tooltip
                                     formatter={(value: any) => formatCurrency(Number(value))}
                                     contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0' }}

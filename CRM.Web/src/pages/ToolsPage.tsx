@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import {
     Users, UserCheck, ShieldCheck, Settings, Mail,
     Download, Upload, Search, Copy, Activity, Trash2, RefreshCw, Printer,
-    Database, Layout, FileText, Briefcase
+    Database, Layout, FileText, Briefcase, DollarSign
 } from 'lucide-react';
 
 const ToolsPage = () => {
@@ -15,6 +15,7 @@ const ToolsPage = () => {
                 { icon: <Users size={24} />, name: "Manage Users", desc: "Add or edit user access", route: "/users" },
                 { icon: <ShieldCheck size={24} />, name: "Manage Roles", desc: "Configure role permissions", route: "/settings/roles" },
                 { icon: <Mail size={24} />, name: "Email Configuration", desc: "Configure SMTP settings", route: "/settings/email" },
+                { icon: <DollarSign size={24} />, name: "Manage Currencies", desc: "Configure exchange rates", route: "/settings/currencies" },
             ]
         },
         {

@@ -6,6 +6,7 @@ import {
     Calendar, Briefcase, Plus, FileText, Edit2,
     MapPin, MoreVertical, Search, DollarSign, TrendingUp, Building, Link2
 } from 'lucide-react';
+import { formatCurrency } from '../utils/formatters';
 import type { Contact } from '../types/contact';
 import type { Opportunity } from '../types/opportunity';
 import type { Company } from '../types/company';
@@ -108,7 +109,7 @@ const CompanyDetailPage = () => {
     );
     if (!company) return <div className="p-8 text-red-500">Company not found.</div>;
 
-    const formatCurrency = (value?: number) => value ? `$${value.toLocaleString()}` : 'Not specified';
+    const formatRevenue = (value?: number) => value ? formatCurrency(value) : 'Not specified';
     const formatDate = (dateStr: string) => new Date(dateStr).toLocaleDateString();
     const formatTime = (dateStr: string) => new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -198,7 +199,7 @@ const CompanyDetailPage = () => {
                         <div className="mt-6 pt-6 border-t border-slate-100">
                             <h4 className="text-[10px] font-black uppercase text-slate-300 tracking-[0.2em] mb-3">Business Metrics</h4>
                             <div className="grid grid-cols-2 gap-3">
-                                <MetricCard icon={<DollarSign size={16} />} label="Revenue" value={formatCurrency(company.annualRevenue)} />
+                                <MetricCard icon={<DollarSign size={16} />} label="Revenue" value={formatRevenue(company.annualRevenue)} />
                                 <MetricCard icon={<Users size={16} />} label="Employees" value={company.employeeCount?.toLocaleString() || 'N/A'} />
                                 <MetricCard icon={<TrendingUp size={16} />} label="SIC Code" value={company.sicCode || 'N/A'} />
                                 <MetricCard icon={<Building size={16} />} label="Type" value={company.companyType || 'N/A'} />
@@ -270,7 +271,7 @@ const CompanyDetailPage = () => {
                                                 <div>
                                                     <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] mb-4">Financial Info</h4>
                                                     <div className="space-y-2">
-                                                        <InfoRow icon={<DollarSign size={14} />} label="Annual Revenue" value={formatCurrency(company.annualRevenue)} />
+                                                        <InfoRow icon={<DollarSign size={14} />} label="Annual Revenue" value={formatRevenue(company.annualRevenue)} />
                                                         <InfoRow icon={<TrendingUp size={14} />} label="Ticker Symbol" value={company.tickerSymbol} />
                                                         <InfoRow icon={<Building size={14} />} label="Stock Exchange" value={company.stockExchange} />
                                                     </div>
@@ -333,7 +334,7 @@ const CompanyDetailPage = () => {
                                                         <div className="text-[10px] font-black text-indigo-400 mt-1 uppercase tracking-[0.1em]">{op.stage} • {op.probability}%</div>
                                                     </div>
                                                     <div className="text-right">
-                                                        <div className="font-black text-emerald-600 text-lg">${op.amount?.toLocaleString() || 0}</div>
+                                                        <div className="font-black text-emerald-600 text-lg">{formatCurrency(op.amount || 0)}</div>
                                                         <div className="text-[10px] font-bold text-slate-400 uppercase">Close: {formatDate(op.expectedCloseDate)}</div>
                                                     </div>
                                                 </div>

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import type { LoginRequest, RegisterRequest, AuthState } from '../types/auth';
 import authApi from '../api/authApi';
+import { currencyApi } from '../api/currencyApi';
 
 interface AuthContextType extends AuthState {
     login: (data: LoginRequest) => Promise<{ success: boolean; message?: string; twoFactorToken?: string }>;
@@ -46,6 +47,18 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                         accessToken: token,
                         refreshToken: authApi.getRefreshToken(),
                     });
+                    
+                    // Fetch tenant currencies and set base currency
+                    try {
+                        const currencies = await currencyApi.getCurrencies();
+                        const baseCurrency = currencies.find(c => c.isBaseCurrency);
+                        if (baseCurrency) {
+                            localStorage.setItem('nexus_base_currency', JSON.stringify(baseCurrency));
+                        }
+                        localStorage.setItem('nexus_all_currencies', JSON.stringify(currencies));
+                    } catch (e) {
+                        console.error('Failed to fetch currencies on init', e);
+                    }
                 } else {
                     // Try to refresh token
                     try {
@@ -99,6 +112,19 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                     accessToken: response.accessToken || null,
                     refreshToken: response.refreshToken || null,
                 });
+                
+                // Fetch tenant currencies on login
+                try {
+                    const currencies = await currencyApi.getCurrencies();
+                    const baseCurrency = currencies.find(c => c.isBaseCurrency);
+                    if (baseCurrency) {
+                        localStorage.setItem('nexus_base_currency', JSON.stringify(baseCurrency));
+                    }
+                    localStorage.setItem('nexus_all_currencies', JSON.stringify(currencies));
+                } catch (e) {
+                    console.error('Failed to fetch currencies on login', e);
+                }
+                
                 return { success: true };
             }
 

@@ -1,4 +1,5 @@
 import StrictModeDroppable from './StrictModeDroppable';
+import { formatCurrency } from '../../utils/formatters';
 import type { Opportunity } from '../../types/opportunity';
 import OpportunityCard from './OpportunityCard';
 
@@ -24,7 +25,7 @@ const StageColumn = ({ stageId, title, opportunities, color, totalValue, onClone
                     </span>
                 </div>
                 <div className="text-sm font-black text-slate-600">
-                    {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(totalValue)}
+                    {formatCurrency(totalValue)}
                 </div>
             </div>
 

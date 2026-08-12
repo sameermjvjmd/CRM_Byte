@@ -18,15 +18,18 @@ namespace CRM.Api.Controllers
         private readonly ApplicationDbContext _context;
         private readonly ILogger<LandingPagesController> _logger;
         private readonly CRM.Api.Services.Marketing.ILeadScoringService _leadScoringService;
+        private readonly CRM.Api.Services.Webhooks.IWebhookService _webhookService;
 
         public LandingPagesController(
             ApplicationDbContext context, 
             ILogger<LandingPagesController> logger,
-            CRM.Api.Services.Marketing.ILeadScoringService leadScoringService)
+            CRM.Api.Services.Marketing.ILeadScoringService leadScoringService,
+            CRM.Api.Services.Webhooks.IWebhookService webhookService)
         {
             _context = context;
             _logger = logger;
             _leadScoringService = leadScoringService;
+            _webhookService = webhookService;
         }
 
         private int GetUserId()
@@ -175,14 +178,27 @@ namespace CRM.Api.Controllers
                 string email = string.Empty;
                 string firstName = string.Empty;
                 string lastName = string.Empty;
+                string phone = string.Empty;
+                string company = string.Empty;
+                string notes = string.Empty;
 
                 // Extract core fields case-insensitively
                 foreach(var kvp in submission.Data)
                 {
-                    if (kvp.Key.Equals("email", StringComparison.OrdinalIgnoreCase)) email = kvp.Value;
-                    if (kvp.Key.Equals("firstName", StringComparison.OrdinalIgnoreCase)) firstName = kvp.Value;
-                    if (kvp.Key.Equals("name", StringComparison.OrdinalIgnoreCase)) firstName = kvp.Value;
-                    if (kvp.Key.Equals("lastName", StringComparison.OrdinalIgnoreCase)) lastName = kvp.Value;
+                    var k = kvp.Key.Trim();
+                    var v = kvp.Value?.ToString() ?? "";
+                    if (k.Equals("email", StringComparison.OrdinalIgnoreCase)) email = v;
+                    else if (k.Equals("firstName", StringComparison.OrdinalIgnoreCase)) firstName = v;
+                    else if (k.Equals("name", StringComparison.OrdinalIgnoreCase) || k.Equals("fullName", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var parts = v.Split(' ', 2);
+                        firstName = parts[0];
+                        if (parts.Length > 1) lastName = parts[1];
+                    }
+                    else if (k.Equals("lastName", StringComparison.OrdinalIgnoreCase)) lastName = v;
+                    else if (k.Equals("phone", StringComparison.OrdinalIgnoreCase) || k.Equals("mobile", StringComparison.OrdinalIgnoreCase) || k.Equals("phoneNumbers", StringComparison.OrdinalIgnoreCase)) phone = v;
+                    else if (k.Equals("company", StringComparison.OrdinalIgnoreCase) || k.Equals("companyName", StringComparison.OrdinalIgnoreCase)) company = v;
+                    else if (k.Equals("notes", StringComparison.OrdinalIgnoreCase) || k.Equals("message", StringComparison.OrdinalIgnoreCase) || k.Equals("comments", StringComparison.OrdinalIgnoreCase)) notes = v;
                 }
 
                 Contact? matchedContact = null;
@@ -194,13 +210,19 @@ namespace CRM.Api.Controllers
 
                     if (page.WebForm.CreateContact && matchedContact == null)
                     {
+                        var fullNotes = "";
+                        if (!string.IsNullOrWhiteSpace(company)) fullNotes += $"Company: {company}\n";
+                        if (!string.IsNullOrWhiteSpace(notes)) fullNotes += $"Message: {notes}";
+
                         matchedContact = new Contact
                         {
                             FirstName = !string.IsNullOrWhiteSpace(firstName) ? firstName : "Web",
                             LastName = !string.IsNullOrWhiteSpace(lastName) ? lastName : "Lead",
                             Email = email,
+                            Phone = phone,
                             Status = "Lead",
-                            LeadSource = "Waiting List",
+                            LeadSource = "Web Form",
+                            Notes = fullNotes.Trim(),
                             CreatedAt = DateTime.UtcNow,
                             OwnerId = page.WebForm.AssignToUserId
                         };
@@ -243,9 +265,29 @@ namespace CRM.Api.Controllers
                 };
                 
                 _context.LandingPageSubmissions.Add(subRecord);
-                page.SubmissionCount++;
-
                 await _context.SaveChangesAsync();
+
+                // Trigger Outbound Webhooks for Zapier / Make / WhatsApp
+                try
+                {
+                    await _webhookService.TriggerWebhookAsync("lead.created", new
+                    {
+                        event_type = "lead.created",
+                        contact_id = matchedContact?.Id,
+                        email = email,
+                        first_name = firstName,
+                        last_name = lastName,
+                        phone = phone,
+                        company = company,
+                        notes = notes,
+                        page_id = id,
+                        submitted_at = DateTime.UtcNow
+                    });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to dispatch lead.created webhook");
+                }
 
                 // Trigger Lead Scoring
                 if (subRecord.ContactId.HasValue)

@@ -39,13 +39,13 @@ const VisualEmailBuilder: React.FC<VisualEmailBuilderProps> = ({ initialData, on
         }).join('\n');
     };
 
-    const handleSave = () => {
+    React.useEffect(() => {
         if (onSave) {
             const html = generateHtml();
             const json = JSON.stringify(blocks);
             onSave(html, json);
         }
-    };
+    }, [blocks]);
 
     const addBlock = (type: Block['type']) => {
         const newBlock: Block = {
@@ -101,15 +101,6 @@ const VisualEmailBuilder: React.FC<VisualEmailBuilderProps> = ({ initialData, on
                     <button onClick={() => addBlock('divider')} className="flex flex-col items-center justify-center gap-2 p-3 bg-white border border-slate-200 rounded-lg hover:border-indigo-500 hover:text-indigo-600 transition-all shadow-sm">
                         <MoveVertical size={20} className="rotate-90" />
                         <span className="text-xs font-medium">Divider</span>
-                    </button>
-                </div>
-
-                <div className="mt-auto border-t border-slate-200 pt-4 space-y-2">
-                    <button onClick={handleSave} className="w-full flex items-center justify-center gap-2 p-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all font-medium text-sm shadow-md shadow-indigo-200">
-                        <Save size={16} /> Save Template
-                    </button>
-                    <button className="w-full flex items-center justify-center gap-2 p-2 bg-white text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 transition-all font-medium text-sm">
-                        <Eye size={16} /> Preview
                     </button>
                 </div>
             </div>

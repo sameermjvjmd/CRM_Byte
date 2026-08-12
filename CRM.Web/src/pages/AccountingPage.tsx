@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { DollarSign, FileText, TrendingUp, Calendar, Download } from 'lucide-react';
+import { DollarSign, FileText, TrendingUp, Calendar, Download, CheckCircle } from 'lucide-react';
 import { accountingApi } from '../api/accountingApi';
 import type { AccountingSummary, Transaction } from '../api/accountingApi';
 import { formatCurrency } from '../utils/formatters';
+import toast from 'react-hot-toast';
+import api from '../api/api';
 
 import CreateInvoiceModal from '../components/Accounting/CreateInvoiceModal';
 
@@ -83,6 +85,18 @@ const AccountingPage = () => {
             console.error('Error downloading invoice:', error);
         }
     };
+
+    const handleMarkPaid = async (transaction: Transaction) => {
+        if (!confirm(`Mark invoice ${transaction.invoiceNumber} as Paid?\n\nAmount: ${formatCurrency(transaction.amount)}`)) return;
+        try {
+            await api.patch(`/accounting/invoices/${transaction.id}/status`, { status: 'Paid' });
+            toast.success(`✅ Invoice ${transaction.invoiceNumber} marked as Paid!`);
+            fetchData();
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'Failed to update invoice status');
+        }
+    };
+
 
     if (loading) {
         return (
@@ -237,7 +251,17 @@ const AccountingPage = () => {
                                                     </span>
                                                 </td>
                                                 <td className="px-6 py-4 text-sm font-bold text-slate-500">{new Date(transaction.date).toLocaleDateString()}</td>
-                                                <td className="px-6 py-4">
+                                                <td className="px-6 py-4 flex items-center gap-1">
+                                                    {transaction.status !== 'Paid' && (
+                                                        <button
+                                                            onClick={() => handleMarkPaid(transaction)}
+                                                            className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 text-white text-xs font-bold rounded-lg hover:bg-emerald-700 transition-colors"
+                                                            title="Mark as Paid"
+                                                        >
+                                                            <CheckCircle size={13} />
+                                                            Paid
+                                                        </button>
+                                                    )}
                                                     <button
                                                         onClick={() => handleDownload(transaction)}
                                                         className="p-2 hover:bg-slate-100 rounded-lg transition-all"

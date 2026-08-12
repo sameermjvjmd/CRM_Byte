@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Search } from 'lucide-react';
 import { accountingApi, type CreateInvoiceDto } from '../../api/accountingApi';
 import { companiesApi, type Company } from '../../api/companiesApi';
+import { getCurrencySymbol } from '../../utils/formatters';
 
 interface CreateInvoiceModalProps {
     isOpen: boolean;
@@ -127,7 +128,7 @@ const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({ isOpen, onClose
                                 Amount
                             </label>
                             <div className="relative">
-                                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</div>
+                                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">{getCurrencySymbol()}</div>
                                 <input
                                     type="number"
                                     required

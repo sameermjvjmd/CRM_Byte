@@ -104,6 +104,23 @@ namespace CRM.Api.Controllers
 
             return Ok(transactions);
         }
+        [HttpPatch("invoices/{id}/status")]
+        public async Task<IActionResult> UpdateInvoiceStatus(int id, [FromBody] UpdateInvoiceStatusDto request)
+        {
+            var invoice = await _context.Invoices.FindAsync(id);
+            if (invoice == null) return NotFound();
+
+            var allowed = new[] { "Draft", "Sent", "Paid", "Overdue", "Cancelled" };
+            if (!allowed.Contains(request.Status))
+                return BadRequest(new { message = $"Invalid status. Allowed: {string.Join(", ", allowed)}" });
+
+            invoice.Status = request.Status;
+            invoice.LastModifiedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            return Ok(new { id = invoice.Id, status = invoice.Status });
+        }
+
         [HttpPost("invoices")]
         public async Task<IActionResult> CreateInvoice([FromBody] CRM.Api.DTOs.Accounting.CreateInvoiceDto request)
         {
@@ -155,5 +172,10 @@ namespace CRM.Api.Controllers
             var report = await _financeService.GetTrialBalanceAsync(date);
             return Ok(report);
         }
+    }
+
+    public class UpdateInvoiceStatusDto
+    {
+        public string Status { get; set; } = string.Empty;
     }
 }

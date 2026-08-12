@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, Check, X } from 'lucide-react';
 import api from '../api/api';
+import { getPreferredCurrency, formatCurrency } from '../utils/formatters';
 import ProductPicker from './products/ProductPicker';
 import type { ProductSearchResult } from '../api/productsApi';
 
@@ -27,7 +28,7 @@ const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalP
         expirationDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         paymentTerms: 'Net 30',
         notes: '',
-        currency: 'USD'
+        currency: getPreferredCurrency()
     });
     const [lineItems, setLineItems] = useState<any[]>(initialData?.lineItems || []);
     const [loading, setLoading] = useState(false);
@@ -306,7 +307,7 @@ const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalP
                                                         />
                                                     </td>
                                                     <td className="px-4 py-3 text-right font-black text-slate-700 align-top pt-5">
-                                                        ${((item.quantity || 0) * (item.unitPrice || 0)).toFixed(2)}
+                                                        {formatCurrency(((item.quantity || 0) * (item.unitPrice || 0)))}
                                                     </td>
                                                     <td className="px-4 py-3 text-center align-top pt-4">
                                                         <button
@@ -326,7 +327,7 @@ const CreateQuoteModal = ({ onClose, onSuccess, initialData }: CreateQuoteModalP
                                                     Total Amount
                                                 </td>
                                                 <td className="px-4 py-3 text-right font-black text-xl text-indigo-600">
-                                                    ${calculateTotal().toFixed(2)}
+                                                    {formatCurrency(calculateTotal())}
                                                 </td>
                                                 <td></td>
                                             </tr>

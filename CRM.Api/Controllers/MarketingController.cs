@@ -315,6 +315,16 @@ namespace CRM.Api.Controllers
         [HttpGet("lists")]
         public async Task<ActionResult<IEnumerable<MarketingListDto>>> GetLists()
         {
+            if (!await _context.MarketingLists.AnyAsync())
+            {
+                _context.MarketingLists.AddRange(
+                    new CRM.Api.Models.Marketing.MarketingList { Name = "Web Leads", Description = "Leads captured from website forms and landing pages", Type = "Static", Status = "Active", CreatedAt = DateTime.UtcNow },
+                    new CRM.Api.Models.Marketing.MarketingList { Name = "Newsletter Subscribers", Description = "General marketing newsletter subscribers", Type = "Static", Status = "Active", CreatedAt = DateTime.UtcNow },
+                    new CRM.Api.Models.Marketing.MarketingList { Name = "Product Inquiries", Description = "Inquiries for products and services", Type = "Static", Status = "Active", CreatedAt = DateTime.UtcNow }
+                );
+                await _context.SaveChangesAsync();
+            }
+
             var lists = await _context.MarketingLists
                 .Include(l => l.Members)
                 .OrderByDescending(l => l.CreatedAt)

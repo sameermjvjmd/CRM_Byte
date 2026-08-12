@@ -6,6 +6,7 @@ import type { Activity } from '../../types/activity';
 import type { Opportunity } from '../../types/opportunity';
 import type { HistoryItem } from '../../types/history';
 import { ArrowLeft, Mail, Phone, Building2, Settings, History, Calendar, Briefcase, Plus, Users, MapPin, StickyNote, FileText, Globe, MoreVertical, User, Sliders, ChevronLeft, ChevronRight, Link as LinkIcon, Bell, Camera, UserCircle, X, ChevronDown, Printer, Copy, Trash2, Download } from 'lucide-react';
+import { formatCurrency } from '../../utils/formatters';
 import CreateModal from '../CreateModal';
 import DocumentsTab from '../DocumentsTab';
 import QuickActionsMenu from '../QuickActionsMenu';
@@ -1177,7 +1178,7 @@ const ContactDetailView = ({ contactId, navigation }: ContactDetailViewProps) =>
                                                 <div className="text-[10px] font-black text-indigo-400 mt-1 uppercase tracking-[0.1em]">{op.stage} PHASE</div>
                                             </div>
                                             <div className="text-right">
-                                                <div className="font-black text-emerald-600 text-sm tracking-tight">${op.amount.toLocaleString()}</div>
+                                                <div className="font-black text-emerald-600 text-sm tracking-tight">{formatCurrency(op.amount)}</div>
                                                 <div className="text-[9px] font-black text-slate-300 uppercase tracking-widest mt-1">Goal: {new Date(op.expectedCloseDate).toLocaleDateString()}</div>
                                             </div>
                                         </div>

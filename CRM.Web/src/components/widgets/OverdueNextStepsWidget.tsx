@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { AlertTriangle, Calendar, ExternalLink } from 'lucide-react';
+import { AlertTriangle, Calendar, ExternalLink, ArrowRight } from 'lucide-react';
+import { formatCurrency } from '../../utils/formatters';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api/api';
@@ -131,7 +132,7 @@ const OverdueNextStepsWidget = () => {
                                 </div>
                                 <div className="text-right shrink-0">
                                     <div className="text-xs font-black text-slate-900">
-                                        ${opp.amount.toLocaleString()}
+                                        {formatCurrency(opp.amount)}
                                     </div>
                                     <div className="text-[10px] text-slate-500 font-medium mt-1">
                                         {opp.stage}

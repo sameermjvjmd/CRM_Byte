@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { X, Mail, Phone, Building2, Users, Calendar, Briefcase, Plus, Search, Tag, DollarSign, Camera, UserCircle, Bell, Clock, Repeat, Calendar as CalendarIcon } from 'lucide-react';
+import { X, Mail, Phone, Building2, Users, Calendar, Briefcase, Plus, Search, Tag, DollarSign, Camera, UserCircle, Bell, Clock, Repeat, Calendar as CalendarIcon, Loader2 } from 'lucide-react';
+import { getCurrencySymbol } from '../utils/formatters';
 import { ImageCropperModal } from './common/ImageCropperModal';
 import api from '../api/api';
 import { customFieldsApi } from '../api/customFieldsApi';
@@ -1000,7 +1001,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, title, initialType = 'Contact
                                             <input type="number" required min="1" name="quantity" value={formData.quantity} onChange={handleChange} className={inputStyle} />
                                         </div>
                                         <div>
-                                            <label className={labelStyle}>Unit Price ({formData.currency || '$'}) *</label>
+                                            <label className={labelStyle}>Unit Price ({formData.currency || getCurrencySymbol()}) *</label>
                                             <input type="number" required min="0" step="0.01" name="unitPrice" value={formData.unitPrice} onChange={handleChange} className={inputStyle} />
                                         </div>
                                         <div className="grid grid-cols-2 gap-2">
@@ -1012,7 +1013,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, title, initialType = 'Contact
                                                 <label className={labelStyle}>Type</label>
                                                 <select name="discountType" value={formData.discountType} onChange={handleChange} className={inputStyle}>
                                                     <option value="Percentage">%</option>
-                                                    <option value="Fixed">$</option>
+                                                    <option value="Fixed">{getCurrencySymbol()}</option>
                                                 </select>
                                             </div>
                                         </div>

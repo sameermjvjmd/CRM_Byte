@@ -572,7 +572,7 @@ const ProfilePage = () => {
                                 onClick={() => setActiveTab('integrations')}
                                 className={`w-full flex items-center gap-3 px-4 py-2 text-sm font-bold rounded-lg transition-colors ${activeTab === 'integrations' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50'}`}
                             >
-                                <LayoutGrid size={18} />
+                                <Plug size={18} />
                                 Connected Apps
                             </button>
                         </nav>

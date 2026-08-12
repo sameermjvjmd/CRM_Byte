@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { inventoryApi, type PurchaseOrder, type Warehouse } from '../../api/inventoryApi';
 import api from '../../api/api';
 import { Truck, Plus, Save, X, CheckCircle, PackageSearch } from 'lucide-react';
+import { formatCurrency, getCurrencySymbol, getPreferredCurrency } from '../../utils/formatters';
 import toast from 'react-hot-toast';
 
 const PurchaseOrdersTab = () => {
@@ -50,7 +51,7 @@ const PurchaseOrdersTab = () => {
                 supplierName,
                 warehouseId,
                 status: 'Sent',
-                currency: 'USD',
+                currency: getPreferredCurrency(),
                 totalAmount,
                 items: items as any[]
             });
@@ -178,7 +179,7 @@ const PurchaseOrdersTab = () => {
                                         />
                                     </div>
                                     <div className="w-32 relative">
-                                        <span className="absolute left-2.5 top-1.5 text-gray-500">$</span>
+                                        <span className="absolute left-2.5 top-1.5 text-gray-500">{getCurrencySymbol()}</span>
                                         <input
                                             type="number"
                                             step="0.01"
@@ -240,7 +241,7 @@ const PurchaseOrdersTab = () => {
                                 <td className="py-4 px-4 text-sm font-bold text-indigo-600">{po.orderNumber}</td>
                                 <td className="py-4 px-4 text-sm text-gray-900">{po.supplierName}</td>
                                 <td className="py-4 px-4 text-sm text-gray-500">{po.warehouse?.name || '-'}</td>
-                                <td className="py-4 px-4 text-sm font-medium text-gray-900">${po.totalAmount.toLocaleString()}</td>
+                                <td className="py-4 px-4 text-sm font-medium text-gray-900">{formatCurrency(po.totalAmount)}</td>
                                 <td className="py-4 px-4 text-sm">
                                     <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${po.status === 'Received' ? 'bg-green-100 text-green-800' :
                                         po.status === 'Cancelled' ? 'bg-red-100 text-red-800' :

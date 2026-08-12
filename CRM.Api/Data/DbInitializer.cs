@@ -7,7 +7,14 @@ namespace CRM.Api.Data
     {
         public static void Initialize(ApplicationDbContext context)
         {
-            context.Database.Migrate();
+            try
+            {
+                context.Database.Migrate();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Migration warning: {ex.Message}");
+            }
 
             // Check for Address1 column and add if missing
             try 

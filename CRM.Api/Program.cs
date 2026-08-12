@@ -122,6 +122,22 @@ if (string.Equals(aiProvider, "OpenAI", StringComparison.OrdinalIgnoreCase))
     builder.Services.AddScoped<CRM.Api.Services.AI.IAiCopilotService>(sp => 
         new CRM.Api.Services.AI.OpenAiCopilotService(apiKey, modelName));
 }
+else if (string.Equals(aiProvider, "Gemini", StringComparison.OrdinalIgnoreCase))
+{
+    var apiKey = builder.Configuration["AIProvider:GeminiApiKey"];
+    var modelName = builder.Configuration["AIProvider:ModelName"] ?? "gemini-1.5-flash";
+    builder.Services.AddScoped<CRM.Api.Services.AI.IAiCopilotService>(sp => 
+    {
+        var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
+        return new CRM.Api.Services.AI.GeminiCopilotService(apiKey, modelName, httpClientFactory);
+    });
+    
+    builder.Services.AddScoped<CRM.Api.Services.AI.IAiAnalyticsService>(sp => 
+    {
+        var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
+        return new CRM.Api.Services.AI.GeminiAnalyticsService(apiKey, modelName, httpClientFactory);
+    });
+}
 else 
 {
     // Default to Mock for development
@@ -138,7 +154,9 @@ builder.Services.AddScoped<CRM.Api.Services.Search.ISearchService, CRM.Api.Servi
 
 // Webhook Services (External Integrations)
 builder.Services.AddScoped<IWebhookService, WebhookService>();
+builder.Services.AddScoped<CRM.Api.Services.AI.IAIDealIntelligenceService, CRM.Api.Services.AI.AIDealIntelligenceService>();
 builder.Services.AddScoped<ICustomFieldService, CustomFieldService>();
+builder.Services.AddScoped<ICurrencyService, CurrencyService>();
 builder.Services.AddHttpClient(); // For webhook HTTP requests
 
 // JWT Authentication

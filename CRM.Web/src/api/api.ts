@@ -39,7 +39,7 @@ const getApiBaseUrl = (): string => {
 
     // Local development (including subdomains of localhost)
     if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost')) {
-        return 'http://localhost:5200/api';
+        return '/api';
     }
 
     // Production

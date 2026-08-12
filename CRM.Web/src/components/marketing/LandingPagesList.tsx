@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Globe, Plus, Eye, Edit, Trash2, ExternalLink, Activity, Copy } from 'lucide-react';
+import { Globe, Plus, Eye, Edit, Trash2, ExternalLink, Activity, Copy, Code } from 'lucide-react';
 import api from '../../api/api';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
@@ -68,7 +68,14 @@ const LandingPagesList: React.FC = () => {
     const copyLink = (slug: string) => {
         const url = `${window.location.origin}/pages/${slug}`;
         navigator.clipboard.writeText(url);
-        toast.success('Link copied to clipboard');
+        toast.success('Direct URL copied to clipboard');
+    };
+
+    const copyIframe = (slug: string) => {
+        const url = `${window.location.origin}/pages/${slug}`;
+        const iframeSnippet = `<iframe src="${url}" width="100%" height="600" frameborder="0" style="border:0; width:100%; height:600px;"></iframe>`;
+        navigator.clipboard.writeText(iframeSnippet);
+        toast.success('iFrame embed code copied to clipboard');
     };
 
     if (loading) return <div className="p-8 text-center text-slate-500">Loading landing pages...</div>;
@@ -116,10 +123,23 @@ const LandingPagesList: React.FC = () => {
 
                             <h3 className="font-bold text-slate-900 text-lg mb-1 truncate" title={page.name}>{page.name}</h3>
                             <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-6 font-mono bg-slate-50 p-1.5 rounded truncate">
-                                <span>/{page.slug}</span>
-                                <button onClick={() => copyLink(page.slug)} className="opacity-0 group-hover:opacity-100 transition-opacity ml-auto text-indigo-600">
-                                    <Copy size={12} />
-                                </button>
+                                <span className="truncate">/pages/{page.slug}</span>
+                                <div className="flex items-center gap-1 ml-auto shrink-0">
+                                    <button 
+                                        onClick={() => copyLink(page.slug)} 
+                                        className="p-1 hover:bg-slate-200 rounded text-slate-600 hover:text-indigo-600 transition-colors"
+                                        title="Copy Direct URL"
+                                    >
+                                        <Copy size={13} />
+                                    </button>
+                                    <button 
+                                        onClick={() => copyIframe(page.slug)} 
+                                        className="p-1 hover:bg-slate-200 rounded text-slate-600 hover:text-indigo-600 transition-colors"
+                                        title="Copy iFrame Embed Code"
+                                    >
+                                        <Code size={13} />
+                                    </button>
+                                </div>
                             </div>
 
                             <div className="flex items-center gap-6 mb-6">

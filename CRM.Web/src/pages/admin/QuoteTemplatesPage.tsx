@@ -3,6 +3,7 @@ import { quoteTemplatesApi } from '../../api/quoteTemplatesApi';
 import type { QuoteTemplate } from '../../types/QuoteTemplate';
 import { Plus, Edit2, Trash2, Check, Layout, X, Save, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { formatCurrency } from '../../../utils/formatters';
 
 const QuoteTemplatesPage = () => {
     const [templates, setTemplates] = useState<QuoteTemplate[]>([]);
@@ -159,8 +160,8 @@ const QuoteTemplatesPage = () => {
                                     {data.showSku && <div className="text-[0.5rem] opacity-60">SKU-00{i}</div>}
                                 </div>
                                 {data.showQuantity && <div className="w-16 text-center" style={{ color: data.secondaryColor }}>1</div>}
-                                <div className="w-20 text-right" style={{ color: data.secondaryColor }}>$100.00</div>
-                                <div className="w-20 text-right font-bold" style={{ color: data.textColor }}>$100.00</div>
+                                <div className="w-20 text-right" style={{ color: data.secondaryColor }}>{formatCurrency(100)}</div>
+                                <div className="w-20 text-right font-bold" style={{ color: data.textColor }}>{formatCurrency(100)}</div>
                             </div>
                         ))}
                     </div>
@@ -171,29 +172,29 @@ const QuoteTemplatesPage = () => {
                     <div className="w-1/2 space-y-2">
                         <div className="flex justify-between" style={{ color: data.secondaryColor }}>
                             <span>Subtotal</span>
-                            <span>$200.00</span>
+                            <span>{formatCurrency(200)}</span>
                         </div>
                         {data.showDiscountColumn && (
                             <div className="flex justify-between text-emerald-600">
                                 <span>Discount</span>
-                                <span>-$0.00</span>
+                                <span>-{formatCurrency(0)}</span>
                             </div>
                         )}
                         {data.showTaxSummary && (
                             <div className="flex justify-between" style={{ color: data.secondaryColor }}>
                                 <span>Tax (10%)</span>
-                                <span>$20.00</span>
+                                <span>{formatCurrency(20)}</span>
                             </div>
                         )}
                         {data.showShipping && (
                             <div className="flex justify-between" style={{ color: data.secondaryColor }}>
                                 <span>Shipping</span>
-                                <span>$10.00</span>
+                                <span>{formatCurrency(10)}</span>
                             </div>
                         )}
                         <div className="flex justify-between font-bold text-lg border-t pt-2" style={{ color: data.textColor, borderColor: data.secondaryColor }}>
                             <span>Total</span>
-                            <span style={{ color: data.primaryColor }}>$230.00</span>
+                            <span style={{ color: data.primaryColor }}>{formatCurrency(230)}</span>
                         </div>
                     </div>
                 </div>

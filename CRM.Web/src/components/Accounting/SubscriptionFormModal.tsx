@@ -6,6 +6,7 @@ import api from '../../api/api';
 import { productsApi, type Product } from '../../api/productsApi';
 import type { Subscription } from '../../types/subscription';
 import type { Contact } from '../../types/contact';
+import { getCurrencySymbol } from '../../utils/formatters';
 
 interface SubscriptionFormModalProps {
     isOpen: boolean;
@@ -183,7 +184,7 @@ const SubscriptionFormModal: React.FC<SubscriptionFormModalProps> = ({
                             <div>
                                 <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Price</label>
                                 <div className="relative">
-                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">{getCurrencySymbol()}</span>
                                     <input
                                         type="number"
                                         step="0.01"

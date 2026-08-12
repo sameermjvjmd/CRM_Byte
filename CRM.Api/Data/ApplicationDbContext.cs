@@ -148,7 +148,7 @@ namespace CRM.Api.Data
         public DbSet<CustomEntity> CustomEntities { get; set; }
         public DbSet<CustomTableField> CustomTableFields { get; set; }
         public DbSet<CustomTableRecord> CustomTableRecords { get; set; }
-
+        public DbSet<Currency> Currencies { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);

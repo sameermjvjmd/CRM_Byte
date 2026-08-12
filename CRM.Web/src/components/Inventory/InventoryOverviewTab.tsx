@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { inventoryApi, type Warehouse, type PurchaseOrder } from '../../api/inventoryApi';
 import { Layers, Truck, ArrowRightLeft } from 'lucide-react';
+import { formatCurrency } from '../../utils/formatters';
 
 const InventoryOverviewTab = () => {
     const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -58,7 +59,7 @@ const InventoryOverviewTab = () => {
                 <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center justify-between">
                     <div>
                         <p className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-1">Expected Inbound Value</p>
-                        <h3 className="text-3xl font-bold text-gray-900">${totalPendingValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</h3>
+                        <h3 className="text-3xl font-bold text-gray-900">{formatCurrency(totalPendingValue)}</h3>
                     </div>
                     <div className="p-4 bg-green-50 rounded-2xl">
                         <ArrowRightLeft className="w-8 h-8 text-green-600" />
@@ -90,7 +91,7 @@ const InventoryOverviewTab = () => {
                                         <td className="py-4 px-4 text-sm font-medium text-indigo-600">{po.orderNumber}</td>
                                         <td className="py-4 px-4 text-sm text-gray-900">{po.supplierName}</td>
                                         <td className="py-4 px-4 text-sm text-gray-500">{po.warehouse?.name || '-'}</td>
-                                        <td className="py-4 px-4 text-sm font-medium text-gray-900">${po.totalAmount.toLocaleString()}</td>
+                                        <td className="py-4 px-4 text-sm font-medium text-gray-900">{formatCurrency(po.totalAmount)}</td>
                                     </tr>
                                 ))}
                             </tbody>

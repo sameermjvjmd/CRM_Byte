@@ -15,13 +15,14 @@ import {
     Users
 } from 'lucide-react';
 import authApi from '../api/authApi';
+import { getCurrencySymbol } from '../utils/formatters';
 import type { RegisterTenantRequest } from '../types/auth';
 
 const plans = [
     {
         id: 'Free',
         name: 'Free',
-        price: '$0',
+        price: `${getCurrencySymbol()}0`,
         period: 'forever',
         features: ['Up to 5 users', 'Basic CRM features', 'Email support', '1GB storage'],
         icon: Zap,
@@ -30,7 +31,7 @@ const plans = [
     {
         id: 'Pro',
         name: 'Pro',
-        price: '$29',
+        price: `${getCurrencySymbol()}29`,
         period: 'per user/month',
         features: ['Unlimited users', 'Advanced analytics', 'Priority support', '50GB storage', 'API access'],
         icon: Sparkles,

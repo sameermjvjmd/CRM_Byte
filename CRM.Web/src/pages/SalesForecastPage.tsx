@@ -3,7 +3,8 @@ import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
     ResponsiveContainer, Legend, ComposedChart, Line
 } from 'recharts';
-import { TrendingUp, DollarSign, Calendar, Target, Loader2, Settings } from 'lucide-react';
+import { TrendingUp, Wallet, Calendar, Target, Loader2, Settings } from 'lucide-react';
+import { formatCurrency, getCurrencySymbol } from '../utils/formatters';
 import api from '../api/api';
 import QuotaSettingsModal from '../components/analytics/QuotaSettingsModal';
 
@@ -48,15 +49,6 @@ const SalesForecastPage = () => {
         } finally {
             setLoading(false);
         }
-    };
-
-    const formatCurrency = (value: number) => {
-        return new Intl.NumberFormat('en-US', {
-            style: 'currency',
-            currency: 'USD',
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0
-        }).format(value);
     };
 
     if (loading && !summary) {
@@ -144,7 +136,7 @@ const SalesForecastPage = () => {
                 <div className="bg-white rounded-xl p-5 shadow-sm border border-slate-100">
                     <div className="flex items-center gap-3">
                         <div className="p-3 rounded-lg bg-emerald-50">
-                            <DollarSign className="w-6 h-6 text-emerald-600" />
+                            <Wallet className="w-6 h-6 text-emerald-600" />
                         </div>
                         <div>
                             <p className="text-sm font-medium text-slate-500">Closed Won (Actual)</p>
@@ -204,7 +196,7 @@ const SalesForecastPage = () => {
                                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                                 <XAxis dataKey="monthName" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
                                 <YAxis
-                                    tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+                                    tickFormatter={(v) => `${getCurrencySymbol()}${(v / 1000).toFixed(0)}k`}
                                     tick={{ fontSize: 12, fill: '#64748b' }}
                                     axisLine={false}
                                     tickLine={false}

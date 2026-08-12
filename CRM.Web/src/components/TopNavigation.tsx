@@ -118,20 +118,12 @@ const TopNavigation = ({ onToggleSidebar }: TopNavigationProps) => {
                     <Menu size={24} />
                 </button>
 
-                <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
-                    <div className="bg-[#6366F1] p-2 rounded-lg shadow-md hidden sm:block">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="white">
-                            <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z" />
-                        </svg>
+                <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => navigate('/')}>
+                    <img src="/favicon.jpg" alt="Relavo CRM" className="w-8 h-8 rounded-lg object-cover shadow-md" />
+                    <div className="flex items-baseline">
+                        <span className="font-black text-lg tracking-tight text-white">RELAVO</span>
+                        <span className="text-xs font-bold text-indigo-300 ml-1 hidden sm:inline">CRM</span>
                     </div>
-                    {/* Simplified Logo for Mobile */}
-                    <div className="bg-[#6366F1] p-1.5 rounded-md shadow-md sm:hidden">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="white">
-                            <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z" />
-                        </svg>
-                    </div>
-                    <span className="font-black text-lg tracking-tight">RELAVO</span>
-                    <span className="text-xs font-bold text-indigo-300 ml-1 hidden sm:inline">CRM</span>
                 </div>
             </div>
 

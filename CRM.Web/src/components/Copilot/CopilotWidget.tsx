@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MessageSquare, X, Send, Bot, User, Loader2 } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { copilotApi } from '../../api/copilotApi';
 
 interface Message {
@@ -11,7 +13,7 @@ interface Message {
 export const CopilotWidget: React.FC = () => {
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState<Message[]>([
-        { id: 'welcome', sender: 'ai', text: 'Hi! I am your AI Copilot. How can I help you today?' }
+        { id: 'welcome', sender: 'ai', text: 'Hi! I am your AI Assistant. How can I help you today?' }
     ]);
     const [input, setInput] = useState('');
     const [isTyping, setIsTyping] = useState(false);
@@ -51,7 +53,7 @@ export const CopilotWidget: React.FC = () => {
             setMessages(prev => [...prev, aiMsg]);
         } catch (error) {
             console.error("Copilot error:", error);
-            const errorMsg: Message = { id: (Date.now() + 1).toString(), sender: 'ai', text: 'Sorry, I encountered an error connecting to the Copilot service.' };
+            const errorMsg: Message = { id: (Date.now() + 1).toString(), sender: 'ai', text: 'Sorry, I encountered an error connecting to the Assistant service.' };
             setMessages(prev => [...prev, errorMsg]);
         } finally {
             setIsTyping(false);
@@ -72,7 +74,7 @@ export const CopilotWidget: React.FC = () => {
                 <button
                     onClick={() => setIsOpen(true)}
                     className="fixed bottom-6 right-6 p-4 rounded-full bg-indigo-600 text-white shadow-lg hover:bg-indigo-700 hover:shadow-xl transition-all duration-300 z-50 flex items-center justify-center group"
-                    aria-label="Open AI Copilot"
+                    aria-label="Open AI Assistant"
                 >
                     <Bot size={24} className="group-hover:scale-110 transition-transform" />
                 </button>
@@ -86,7 +88,7 @@ export const CopilotWidget: React.FC = () => {
                         <div className="flex items-center gap-2">
                             <Bot size={20} className="text-indigo-100" />
                             <div>
-                                <h3 className="font-semibold text-sm">AI Copilot</h3>
+                                <h3 className="font-semibold text-sm">AI Assistant</h3>
                                 <p className="text-xs text-indigo-200">Ready to assist</p>
                             </div>
                         </div>
@@ -112,13 +114,20 @@ export const CopilotWidget: React.FC = () => {
                                 )}
 
                                 <div
-                                    className={`px-4 py-2.5 rounded-2xl max-w-[80%] text-sm shadow-sm ${msg.sender === 'user'
+                                    className={`px-4 py-3 rounded-2xl max-w-[85%] text-sm shadow-sm ${msg.sender === 'user'
                                             ? 'bg-indigo-600 text-white rounded-tr-sm'
                                             : 'bg-white text-gray-800 border border-gray-100 rounded-tl-sm'
                                         }`}
-                                    style={{ whiteSpace: 'pre-wrap' }}
                                 >
-                                    {msg.text}
+                                    {msg.sender === 'user' ? (
+                                        <div style={{ whiteSpace: 'pre-wrap' }}>{msg.text}</div>
+                                    ) : (
+                                        <div className="prose prose-sm prose-slate max-w-none prose-p:leading-relaxed prose-pre:bg-slate-800 prose-pre:text-slate-50">
+                                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                                {msg.text}
+                                            </ReactMarkdown>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         ))}
@@ -145,7 +154,7 @@ export const CopilotWidget: React.FC = () => {
                                 value={input}
                                 onChange={(e) => setInput(e.target.value)}
                                 onKeyDown={handleKeyPress}
-                                placeholder="Ask your Copilot anything..."
+                                placeholder="Ask your Assistant anything..."
                                 className="w-full bg-transparent max-h-32 min-h-[44px] py-2.5 pl-4 pr-12 text-sm resize-none focus:outline-none placeholder:text-gray-400"
                                 rows={1}
                                 disabled={isTyping}

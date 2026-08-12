@@ -660,6 +660,62 @@ namespace CRM.Api.Controllers
         {
             return _context.Quotes.Any(e => e.Id == id);
         }
+
+        // POST: api/quotes/5/convert-to-invoice
+        [HttpPost("{id}/convert-to-invoice")]
+        public async Task<IActionResult> ConvertToInvoice(int id)
+        {
+            var quote = await _context.Quotes
+                .Include(q => q.LineItems)
+                .Include(q => q.Contact)
+                .Include(q => q.Company)
+                .FirstOrDefaultAsync(q => q.Id == id);
+
+            if (quote == null) return NotFound();
+
+            if (quote.Status != "Accepted" && quote.Status != "Sent")
+                return BadRequest(new { message = "Only Accepted or Sent quotes can be converted to an invoice." });
+
+            // Generate invoice number
+            var invoiceCount = await _context.Invoices.CountAsync();
+            var invoiceNumber = $"INV-{DateTime.UtcNow:yyyyMM}-{(invoiceCount + 1):D4}";
+
+            // Calculate due date from payment terms
+            var dueDate = DateTime.UtcNow;
+            if (quote.PaymentTerms == "Net 15") dueDate = dueDate.AddDays(15);
+            else if (quote.PaymentTerms == "Net 30") dueDate = dueDate.AddDays(30);
+            else if (quote.PaymentTerms == "Net 45") dueDate = dueDate.AddDays(45);
+            else if (quote.PaymentTerms == "Net 60") dueDate = dueDate.AddDays(60);
+
+            var invoice = new CRM.Api.Models.Accounting.Invoice
+            {
+                InvoiceNumber = invoiceNumber,
+                Amount = quote.Total,
+                Status = "Draft",
+                IssueDate = DateTime.UtcNow,
+                DueDate = dueDate,
+                ContactId = quote.ContactId,
+                CompanyId = quote.CompanyId,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.Invoices.Add(invoice);
+
+            // Mark the quote as invoiced
+            quote.Status = "Accepted";
+            quote.LastModifiedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                invoiceId = invoice.Id,
+                invoiceNumber = invoice.InvoiceNumber,
+                amount = invoice.Amount,
+                dueDate = invoice.DueDate,
+                message = $"Invoice {invoiceNumber} created successfully."
+            });
+        }
     }
 
     // Request DTOs

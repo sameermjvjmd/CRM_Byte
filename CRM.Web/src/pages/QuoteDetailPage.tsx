@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../api/api';
+import toast from 'react-hot-toast';
 import {
     ArrowLeft, Save, Send, Download, Trash2, Plus, Check,
     X, FileText, Building2, User, Calendar, Clock, DollarSign,
-    Copy, Printer, Mail, ExternalLink
+    Copy, Printer, Mail, ExternalLink, Receipt
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { formatCurrency } from '../utils/formatters';
 
 interface Quote {
     id: number;
@@ -196,6 +198,18 @@ const QuoteDetailPage = () => {
         }
     };
 
+    const handleConvertToInvoice = async () => {
+        if (!confirm(`Convert this quote to an Invoice?\n\nThis will create a new invoice in the Accounting module with the total of ${formatCurrency(quote?.total || 0)}.`)) return;
+        try {
+            const response = await api.post(`/quotes/${id}/convert-to-invoice`);
+            toast.success(`✅ ${response.data.message}`);
+            navigate('/accounting');
+        } catch (error: any) {
+            const msg = error.response?.data?.message || 'Failed to convert quote to invoice';
+            toast.error(msg);
+        }
+    };
+
     const addLineItem = () => {
         setLineItems([...lineItems, {
             name: '',
@@ -316,9 +330,9 @@ const QuoteDetailPage = () => {
         const tableData = quote.lineItems.map(item => [
             item.name,
             item.quantity.toString(),
-            `$${item.unitPrice.toFixed(2)}`,
+            formatCurrency(item.unitPrice),
             item.discountPercent > 0 ? `${item.discountPercent}%` : '-',
-            `$${item.lineTotal.toFixed(2)}`
+            formatCurrency(item.lineTotal)
         ]);
 
         autoTable(doc, {
@@ -342,25 +356,25 @@ const QuoteDetailPage = () => {
 
         doc.setFontSize(10);
         doc.text('Subtotal:', 130, finalY);
-        doc.text(`$${totals.subtotal.toFixed(2)}`, 170, finalY, { align: 'right' });
+        doc.text(formatCurrency(totals.subtotal), 170, finalY, { align: 'right' });
 
         if (quote.discountPercent > 0) {
             doc.text(`Discount (${quote.discountPercent}%):`, 130, finalY + 7);
-            doc.text(`-$${totals.discountAmount.toFixed(2)}`, 170, finalY + 7, { align: 'right' });
+            doc.text(`-${formatCurrency(totals.discountAmount)}`, 170, finalY + 7, { align: 'right' });
         }
 
         doc.text('Tax:', 130, finalY + 14);
-        doc.text(`$${totals.taxAmount.toFixed(2)}`, 170, finalY + 14, { align: 'right' });
+        doc.text(formatCurrency(totals.taxAmount), 170, finalY + 14, { align: 'right' });
 
         if (quote.shippingAmount > 0) {
             doc.text('Shipping:', 130, finalY + 21);
-            doc.text(`$${quote.shippingAmount.toFixed(2)}`, 170, finalY + 21, { align: 'right' });
+            doc.text(formatCurrency(quote.shippingAmount), 170, finalY + 21, { align: 'right' });
         }
 
         doc.setFontSize(12);
         doc.setFont('helvetica', 'bold');
         doc.text('Total:', 130, finalY + 30);
-        doc.text(`$${totals.total.toFixed(2)}`, 170, finalY + 30, { align: 'right' });
+        doc.text(formatCurrency(totals.total), 170, finalY + 30, { align: 'right' });
 
         // Notes
         if (quote.notes) {
@@ -439,6 +453,16 @@ const QuoteDetailPage = () => {
                         >
                             <Send size={16} />
                             Send Quote
+                        </button>
+                    )}
+                    {(quote.status === 'Accepted' || quote.status === 'Sent') && (
+                        <button
+                            onClick={handleConvertToInvoice}
+                            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg font-bold text-sm hover:bg-emerald-700 transition-colors shadow-md"
+                            title="Convert this quote to an invoice"
+                        >
+                            <Receipt size={16} />
+                            Convert to Invoice
                         </button>
                     )}
                     <button
@@ -628,11 +652,11 @@ const QuoteDetailPage = () => {
                                                     className="w-full px-2 py-1 border border-slate-200 rounded text-right"
                                                 />
                                             ) : (
-                                                `$${item.unitPrice?.toFixed(2)}`
+                                                formatCurrency(item.unitPrice || 0)
                                             )}
                                         </td>
                                         <td className="px-4 py-3 text-right font-bold">
-                                            ${(item.lineTotal || 0).toFixed(2)}
+                                            {formatCurrency(item.lineTotal || 0)}
                                         </td>
                                         {isEditing && (
                                             <td className="px-4 py-3 text-center">
@@ -654,27 +678,27 @@ const QuoteDetailPage = () => {
                             <div className="flex flex-col items-end gap-1 text-sm">
                                 <div className="flex justify-between w-48">
                                     <span className="text-slate-500">Subtotal:</span>
-                                    <span className="font-medium">${totals.subtotal.toFixed(2)}</span>
+                                    <span className="font-medium">{formatCurrency(totals.subtotal)}</span>
                                 </div>
                                 {quote.discountPercent > 0 && (
                                     <div className="flex justify-between w-48 text-green-600">
                                         <span>Discount ({quote.discountPercent}%):</span>
-                                        <span>-${totals.discountAmount.toFixed(2)}</span>
+                                        <span>-{formatCurrency(totals.discountAmount)}</span>
                                     </div>
                                 )}
                                 <div className="flex justify-between w-48">
                                     <span className="text-slate-500">Tax:</span>
-                                    <span className="font-medium">${totals.taxAmount.toFixed(2)}</span>
+                                    <span className="font-medium">{formatCurrency(totals.taxAmount)}</span>
                                 </div>
                                 {quote.shippingAmount > 0 && (
                                     <div className="flex justify-between w-48">
                                         <span className="text-slate-500">Shipping:</span>
-                                        <span className="font-medium">${quote.shippingAmount.toFixed(2)}</span>
+                                        <span className="font-medium">{formatCurrency(quote.shippingAmount)}</span>
                                     </div>
                                 )}
                                 <div className="flex justify-between w-48 pt-2 border-t border-slate-200 text-lg">
                                     <span className="font-bold">Total:</span>
-                                    <span className="font-black text-indigo-600">${totals.total.toFixed(2)}</span>
+                                    <span className="font-black text-indigo-600">{formatCurrency(totals.total)}</span>
                                 </div>
                             </div>
                         </div>

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { DragDropContext, type DropResult } from '@hello-pangea/dnd';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Download, Search, LayoutGrid, List as ListIcon, PieChart, Activity, Trophy } from 'lucide-react';
+import { formatCurrency } from '../utils/formatters';
 import StageColumn from '../components/pipeline/StageColumn';
 import AddOpportunityModal from '../components/pipeline/AddOpportunityModal';
 import CloseReasonModal from '../components/pipeline/CloseReasonModal';
@@ -215,7 +216,7 @@ const PipelineBoardPage = () => {
                     <div>
                         <h1 className="text-2xl font-black text-slate-800 tracking-tight">Sales Pipeline</h1>
                         <p className="text-sm font-medium text-slate-500 mt-1">
-                            Total Pipeline Value: <span className="text-emerald-600 font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(getTotalPipelineValue())}</span>
+                            Total Pipeline Value: <span className="text-emerald-600 font-bold">{formatCurrency(getTotalPipelineValue())}</span>
                         </p>
                     </div>
                     <div className="flex gap-2">

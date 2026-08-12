@@ -11,7 +11,7 @@ import {
     PieChart as RePieChart, Pie, Cell
 } from 'recharts';
 import type { DashboardSummary, SavedReport } from '../types/reporting';
-import { formatCurrency } from '../utils/formatters';
+import { formatCurrency, getCurrencySymbol } from '../utils/formatters';
 import ReportBuilderModal from '../components/reports/ReportBuilderModal';
 import toast from 'react-hot-toast';
 import { ContactsReportView, CompaniesReportView, OpportunitiesReportView, ActivitiesReportView } from '../components/reports/StandardReportViews';
@@ -228,7 +228,7 @@ const ReportsPage = () => {
                                             axisLine={false}
                                             tickLine={false}
                                             tick={{ fontSize: 10, fontWeight: 700, fill: '#64748b' }}
-                                            tickFormatter={(val) => `$${val / 1000}k`}
+                                            tickFormatter={(val) => `${getCurrencySymbol()}${val / 1000}k`}
                                         />
                                         <Tooltip
                                             contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}

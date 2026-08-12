@@ -3,6 +3,7 @@ import { productsApi, type Product } from '../api/productsApi';
 import { Package, Plus, Search, MoreVertical, DollarSign, Tag, ToggleLeft, ToggleRight, Edit2, Trash2, X, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useConfirm } from '../hooks/useConfirm';
+import { getPreferredCurrency } from '../utils/formatters';
 
 const ProductsPage = () => {
     const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
@@ -116,7 +117,7 @@ const ProductsPage = () => {
             description: '',
             price: 0,
             cost: 0,
-            currency: 'USD',
+            currency: getPreferredCurrency(),
             isTaxable: true,
             taxRate: 18,
             billingFrequency: 'One-time',

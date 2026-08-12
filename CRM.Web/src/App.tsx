@@ -14,6 +14,7 @@ import DashboardPage from './pages/DashboardPage';
 import PipelineBoardPage from './pages/PipelineBoardPage';
 import PipelineAnalyticsPage from './pages/PipelineAnalyticsPage';
 import SalesForecastPage from './pages/SalesForecastPage';
+import AIIntelligencePage from './pages/AIIntelligencePage';
 import OpportunityDetailPage from './pages/OpportunityDetailPage';
 import OpportunitiesPage from './pages/OpportunitiesPage';
 import ActivitiesPage from './pages/ActivitiesPage';
@@ -62,6 +63,7 @@ import HelpdeskAnalyticsPage from './pages/HelpdeskAnalyticsPage';
 import CustomFieldsPage from './pages/CustomFieldsPage';
 import LandingPageBuilder from './components/marketing/LandingPageBuilder';
 import QuoteTemplatesPage from './pages/settings/QuoteTemplatesPage';
+import { CurrenciesPage } from './pages/settings/CurrenciesPage';
 import InventoryPage from './pages/InventoryPage';
 
 import PublicLandingPage from './pages/PublicLandingPage';
@@ -80,6 +82,7 @@ import AuditLogsPage from './pages/admin/AuditLogsPage';
 import WebhooksPage from './pages/admin/WebhooksPage';
 import O365CallbackPage from './pages/O365CallbackPage';
 import GmailCallbackPage from './pages/GmailCallbackPage';
+import AiAnalyticsPage from './pages/AiAnalyticsPage';
 import { useGlobalSearch } from './hooks/useGlobalSearch';
 
 const AppContent = () => {
@@ -122,6 +125,7 @@ const AppContent = () => {
                             <Route path="/login" element={<LoginPage />} />
                             <Route path="/login/verify-2fa" element={<TwoFactorChallengePage />} />
                             <Route path="/register" element={<RegisterTenantPage />} />
+
                             <Route path="/portal/quotes/:token" element={<PublicQuotePage />} />
                             <Route path="/pages/:slug" element={<PublicLandingPage />} />
 
@@ -137,12 +141,15 @@ const AppContent = () => {
                             {/* Opportunities */}
                             <Route path="/opportunities" element={<ProtectedRoute><PipelineBoardPage /></ProtectedRoute>} />
                             <Route path="/opportunities/list" element={<ProtectedRoute><OpportunitiesPage /></ProtectedRoute>} />
-                            <Route path="/opportunities/:id" element={<ProtectedRoute><OpportunityDetailPage /></ProtectedRoute>} />
                             <Route path="/opportunities/analytics" element={<ProtectedRoute><PipelineAnalyticsPage /></ProtectedRoute>} />
                             <Route path="/opportunities/forecast" element={<ProtectedRoute><SalesForecastPage /></ProtectedRoute>} />
+                            <Route path="/ai-intelligence" element={<ProtectedRoute><AIIntelligencePage /></ProtectedRoute>} />
                             <Route path="/opportunities/win-loss" element={<ProtectedRoute><WinLossAnalysisPage /></ProtectedRoute>} />
                             <Route path="/opportunities/velocity" element={<ProtectedRoute><DealVelocityPage /></ProtectedRoute>} />
                             <Route path="/opportunities/leaderboard" element={<ProtectedRoute><SalesLeaderboardPage /></ProtectedRoute>} />
+                            <Route path="/analytics/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
+                            <Route path="/analytics/ai" element={<ProtectedRoute><AiAnalyticsPage /></ProtectedRoute>} />
+                            <Route path="/opportunities/:id" element={<ProtectedRoute><OpportunityDetailPage /></ProtectedRoute>} />
                             <Route path="/insights/forecast" element={<Navigate to="/opportunities/forecast" replace />} />
 
                             {/* Activities */}
@@ -285,6 +292,12 @@ const AppContent = () => {
                             <Route path="/settings/integrations" element={
                                 <ProtectedRoute requiredRole="Admin">
                                     <IntegrationsSettingsPage />
+                                </ProtectedRoute>
+                            } />
+
+                            <Route path="/settings/currencies" element={
+                                <ProtectedRoute requiredRole="Admin">
+                                    <CurrenciesPage />
                                 </ProtectedRoute>
                             } />
 

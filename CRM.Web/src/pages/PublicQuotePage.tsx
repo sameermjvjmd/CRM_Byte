@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import SignatureCanvas from 'react-signature-canvas';
 import { useRef } from 'react';
 import type { QuoteTemplate } from '../types/QuoteTemplate';
+import { formatCurrency } from '../utils/formatters';
 
 interface Quote {
     id: number;
@@ -272,9 +273,9 @@ const PublicQuotePage = () => {
             const row = [item.name];
             if (layout.showSku) row.unshift(item.sku || '-');
             if (layout.showQty) row.push(item.quantity.toString());
-            row.push(`$${item.unitPrice.toFixed(2)}`);
+            row.push(formatCurrency(item.unitPrice));
             if (layout.showDiscount) row.push(item.discountPercent > 0 ? `${item.discountPercent}%` : '-');
-            row.push(`$${item.lineTotal.toFixed(2)}`);
+            row.push(formatCurrency(item.lineTotal));
             return row;
         });
 
@@ -334,7 +335,7 @@ const PublicQuotePage = () => {
         doc.setFontSize(10);
         doc.setTextColor(100);
         doc.text('Subtotal:', 130, finalY);
-        doc.text(`$${quote.subtotal.toFixed(2)}`, 190, finalY, { align: 'right' });
+        doc.text(formatCurrency(quote.subtotal), 190, finalY, { align: 'right' });
 
         let currentTotalY = finalY;
 
@@ -342,20 +343,20 @@ const PublicQuotePage = () => {
             currentTotalY += 6;
             doc.text(`Discount (${quote.discountPercent}%)`, 130, currentTotalY);
             doc.setTextColor(0, 128, 0); // Green
-            doc.text(`-$${quote.discountAmount.toFixed(2)}`, 190, currentTotalY, { align: 'right' });
+            doc.text(`-${formatCurrency(quote.discountAmount)}`, 190, currentTotalY, { align: 'right' });
             doc.setTextColor(100); // Reset
         }
 
         if (layout.showTax && quote.taxAmount > 0) {
             currentTotalY += 6;
             doc.text('Tax:', 130, currentTotalY);
-            doc.text(`$${quote.taxAmount.toFixed(2)}`, 190, currentTotalY, { align: 'right' });
+            doc.text(formatCurrency(quote.taxAmount), 190, currentTotalY, { align: 'right' });
         }
 
         if (layout.showShipping && quote.shippingAmount > 0) {
             currentTotalY += 6;
             doc.text('Shipping:', 130, currentTotalY);
-            doc.text(`$${quote.shippingAmount.toFixed(2)}`, 190, currentTotalY, { align: 'right' });
+            doc.text(formatCurrency(quote.shippingAmount), 190, currentTotalY, { align: 'right' });
         }
 
         currentTotalY += 10;
@@ -364,7 +365,7 @@ const PublicQuotePage = () => {
         doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
         doc.text('Total:', 130, currentTotalY);
         doc.setTextColor(primaryRgb[0], primaryRgb[1], primaryRgb[2]);
-        doc.text(`$${quote.total.toFixed(2)}`, 190, currentTotalY, { align: 'right' });
+        doc.text(formatCurrency(quote.total), 190, currentTotalY, { align: 'right' });
 
         // Footer
         doc.setFontSize(9);
@@ -456,7 +457,7 @@ const PublicQuotePage = () => {
                             <div className="text-right space-y-1">
                                 <p className="text-sm text-slate-500">Total Amount</p>
                                 <p className="text-4xl font-black" style={{ color: branding.primaryColor }}>
-                                    ${quote.total.toFixed(2)}
+                                    {formatCurrency(quote.total)}
                                 </p>
                                 <p className="text-xs text-slate-400 font-medium bg-slate-100 inline-block px-2 py-1 rounded">
                                     {quote.currency}
@@ -509,8 +510,8 @@ const PublicQuotePage = () => {
                                                 {item.sku && <div className="text-xs text-slate-400 mt-0.5">{item.sku}</div>}
                                             </td>
                                             <td className="px-6 py-4 text-center font-medium text-slate-600">{item.quantity}</td>
-                                            <td className="px-6 py-4 text-right font-medium text-slate-600">${item.unitPrice.toFixed(2)}</td>
-                                            <td className="px-6 py-4 text-right font-bold text-slate-800">${item.lineTotal.toFixed(2)}</td>
+                                            <td className="px-6 py-4 text-right font-medium text-slate-600">{formatCurrency(item.unitPrice)}</td>
+                                            <td className="px-6 py-4 text-right font-bold text-slate-800">{formatCurrency(item.lineTotal)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -522,22 +523,22 @@ const PublicQuotePage = () => {
                             <div className="w-full md:w-1/2 lg:w-1/3 space-y-3">
                                 <div className="flex justify-between text-sm text-slate-600">
                                     <span>Subtotal</span>
-                                    <span className="font-medium">${quote.subtotal.toFixed(2)}</span>
+                                    <span className="font-medium">{formatCurrency(quote.subtotal)}</span>
                                 </div>
                                 {quote.discountAmount > 0 && (
                                     <div className="flex justify-between text-sm text-emerald-600">
                                         <span>Discount ({quote.discountPercent}%)</span>
-                                        <span className="font-medium">-${quote.discountAmount.toFixed(2)}</span>
+                                        <span className="font-medium">-{formatCurrency(quote.discountAmount)}</span>
                                     </div>
                                 )}
                                 <div className="flex justify-between text-sm text-slate-600">
                                     <span>Tax</span>
-                                    <span className="font-medium">${quote.taxAmount.toFixed(2)}</span>
+                                    <span className="font-medium">{formatCurrency(quote.taxAmount)}</span>
                                 </div>
                                 {quote.shippingAmount > 0 && (
                                     <div className="flex justify-between text-sm text-slate-600">
                                         <span>Shipping</span>
-                                        <span className="font-medium">${quote.shippingAmount.toFixed(2)}</span>
+                                        <span className="font-medium">{formatCurrency(quote.shippingAmount)}</span>
                                     </div>
                                 )}
                                 <div className="pt-3 border-t border-slate-200 flex justify-between items-center">

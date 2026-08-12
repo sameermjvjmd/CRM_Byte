@@ -130,11 +130,14 @@ const LandingPageBuilder: React.FC = () => {
             case 'image': return { url: 'https://via.placeholder.com/600x300', alt: 'Image', width: '100%' };
             case 'form': return {
                 fields: [
-                    { id: '1', label: 'Email Address', type: 'email', required: true, key: 'email' },
-                    { id: '2', label: 'First Name', type: 'text', required: true, key: 'firstName' }
+                    { id: '1', label: 'Name', type: 'text', required: true, key: 'fullName', placeholder: 'Jane Doe' },
+                    { id: '2', label: 'Company', type: 'text', required: false, key: 'company', placeholder: 'Acme Corp' },
+                    { id: '3', label: 'Email', type: 'email', required: true, key: 'email', placeholder: 'jane@example.com' },
+                    { id: '4', label: 'Phone', type: 'text', required: false, key: 'phone', placeholder: '+1 (555) 000-0000' },
+                    { id: '5', label: 'Notes', type: 'textarea', required: false, key: 'notes', placeholder: 'How can we help you?' }
                 ],
-                submitText: 'Subscribe Now',
-                successMessage: 'Thanks for signing up!',
+                submitText: 'Submit Details',
+                successMessage: 'Thanks for reaching out! We will get back to you shortly.',
                 marketingListId: null,
                 assignToUserId: null,
                 redirectUrl: ''
@@ -279,12 +282,16 @@ const LandingPageBuilder: React.FC = () => {
                                                                         {block.content.fields.map((field: any) => (
                                                                             <div key={field.id}>
                                                                                 <label className="block text-sm font-medium text-slate-700 mb-1">
-                                                                                    {field.label} {field.required && '*'}
+                                                                                    {field.label} {field.required && <span className="text-red-500">*</span>}
                                                                                 </label>
-                                                                                <input type={field.type} className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white" disabled placeholder={`Enter ${field.label}...`} />
+                                                                                {field.type === 'textarea' ? (
+                                                                                    <textarea rows={3} className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white text-xs" disabled placeholder={field.placeholder || `Enter ${field.label}...`} />
+                                                                                ) : (
+                                                                                    <input type={field.type} className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white text-xs" disabled placeholder={field.placeholder || `Enter ${field.label}...`} />
+                                                                                )}
                                                                             </div>
                                                                         ))}
-                                                                        <button className="w-full py-2 bg-indigo-600 text-white rounded-md font-medium">
+                                                                        <button className="w-full py-2 bg-indigo-600 text-white rounded-md font-medium shadow">
                                                                             {block.content.submitText}
                                                                         </button>
                                                                     </div>
@@ -411,15 +418,139 @@ const LandingPageBuilder: React.FC = () => {
                                         </select>
                                         <p className="text-[10px] text-slate-400 mt-1">New contacts will be owned by this user.</p>
                                     </div>
-                                    <div className="pt-4 border-t border-slate-200">
-                                        <label className="block text-xs font-bold text-slate-700 mb-2">Form Fields</label>
-                                        {selectedBlock.content.fields.map((field: any, idx: number) => (
-                                            <div key={idx} className="bg-slate-50 p-2 rounded mb-2 border border-slate-200 text-xs">
-                                                <div className="font-bold">{field.label}</div>
-                                                <div className="text-slate-500">{field.type} • {field.required ? 'Required' : 'Optional'}</div>
+                                    <div className="pt-4 border-t border-slate-200 space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <label className="block text-xs font-bold text-slate-700">Form Fields ({selectedBlock.content.fields.length})</label>
+                                        </div>
+
+                                        {/* Quick Add Presets */}
+                                        <div>
+                                            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Quick Add Common Fields:</div>
+                                            <div className="flex flex-wrap gap-1">
+                                                {[
+                                                    { label: 'Name', key: 'fullName', type: 'text', placeholder: 'Jane Doe' },
+                                                    { label: 'Company', key: 'company', type: 'text', placeholder: 'Acme Corp' },
+                                                    { label: 'Email', key: 'email', type: 'email', placeholder: 'jane@example.com' },
+                                                    { label: 'Phone', key: 'phone', type: 'text', placeholder: '+1 (555) 000-0000' },
+                                                    { label: 'Notes', key: 'notes', type: 'textarea', placeholder: 'How can we help you?' }
+                                                ].map((preset) => {
+                                                    const exists = selectedBlock.content.fields.some((f: any) => f.key === preset.key);
+                                                    return (
+                                                        <button
+                                                            key={preset.key}
+                                                            type="button"
+                                                            disabled={exists}
+                                                            onClick={() => {
+                                                                const newField = {
+                                                                    id: Math.random().toString(36).substr(2, 9),
+                                                                    label: preset.label,
+                                                                    type: preset.type,
+                                                                    required: preset.key === 'email' || preset.key === 'fullName',
+                                                                    key: preset.key,
+                                                                    placeholder: preset.placeholder
+                                                                };
+                                                                updateBlock(selectedBlock.id, {
+                                                                    fields: [...selectedBlock.content.fields, newField]
+                                                                });
+                                                            }}
+                                                            className={`px-2 py-1 text-[11px] font-semibold rounded border transition-colors ${
+                                                                exists 
+                                                                    ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' 
+                                                                    : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                                                            }`}
+                                                        >
+                                                            {exists ? `✓ ${preset.label}` : `+ ${preset.label}`}
+                                                        </button>
+                                                    );
+                                                })}
                                             </div>
-                                        ))}
-                                        <p className="text-[10px] text-slate-400 italic">Field editing coming next update.</p>
+                                        </div>
+
+                                        {/* Field List */}
+                                        <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                                            {selectedBlock.content.fields.map((field: any, idx: number) => (
+                                                <div key={field.id || idx} className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-xs space-y-2">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <input
+                                                            type="text"
+                                                            value={field.label}
+                                                            onChange={(e) => {
+                                                                const updatedFields = selectedBlock.content.fields.map((f: any) =>
+                                                                    f.id === field.id ? { ...f, label: e.target.value } : f
+                                                                );
+                                                                updateBlock(selectedBlock.id, { fields: updatedFields });
+                                                            }}
+                                                            className="font-bold text-slate-800 bg-white border border-slate-200 rounded px-1.5 py-0.5 w-full text-xs"
+                                                            placeholder="Field Label"
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const updatedFields = selectedBlock.content.fields.filter((f: any) => f.id !== field.id);
+                                                                updateBlock(selectedBlock.id, { fields: updatedFields });
+                                                            }}
+                                                            className="text-slate-400 hover:text-red-600 p-1"
+                                                            title="Delete field"
+                                                        >
+                                                            <Trash2 size={13} />
+                                                        </button>
+                                                    </div>
+
+                                                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                                        <select
+                                                            value={field.type}
+                                                            onChange={(e) => {
+                                                                const updatedFields = selectedBlock.content.fields.map((f: any) =>
+                                                                    f.id === field.id ? { ...f, type: e.target.value } : f
+                                                                );
+                                                                updateBlock(selectedBlock.id, { fields: updatedFields });
+                                                            }}
+                                                            className="bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[11px]"
+                                                        >
+                                                            <option value="text">Text</option>
+                                                            <option value="email">Email</option>
+                                                            <option value="number">Number</option>
+                                                            <option value="textarea">Textarea (Multi-line)</option>
+                                                        </select>
+
+                                                        <label className="flex items-center gap-1 cursor-pointer">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={field.required}
+                                                                onChange={(e) => {
+                                                                    const updatedFields = selectedBlock.content.fields.map((f: any) =>
+                                                                        f.id === field.id ? { ...f, required: e.target.checked } : f
+                                                                    );
+                                                                    updateBlock(selectedBlock.id, { fields: updatedFields });
+                                                                }}
+                                                                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                            />
+                                                            Required
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        {/* Add Custom Field Button */}
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const newField = {
+                                                    id: Math.random().toString(36).substr(2, 9),
+                                                    label: 'Custom Field',
+                                                    type: 'text',
+                                                    required: false,
+                                                    key: 'customField_' + Math.floor(Math.random() * 1000)
+                                                };
+                                                updateBlock(selectedBlock.id, {
+                                                    fields: [...selectedBlock.content.fields, newField]
+                                                });
+                                            }}
+                                            className="w-full py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-200 transition-colors flex items-center justify-center gap-1"
+                                        >
+                                            <Plus size={14} /> Add Custom Field
+                                        </button>
                                     </div>
                                 </div>
                             )}
@@ -433,32 +564,55 @@ const LandingPageBuilder: React.FC = () => {
                 <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
                     <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                         <div className="p-6 border-b border-slate-100 flex justify-between items-center">
-                            <h3 className="font-bold text-lg text-slate-900">Embed Landing Page</h3>
+                            <h3 className="font-bold text-lg text-slate-900">Embed & Share Landing Page</h3>
                             <button onClick={() => setShowEmbedModal(false)} className="text-slate-400 hover:text-slate-600">
                                 <X size={20} />
                             </button>
                         </div>
                         <div className="p-6 space-y-4">
-                            <p className="text-sm text-slate-500">
-                                Copy the code below and paste it into any website to embed this landing page.
-                            </p>
-                            <div className="relative">
-                                <textarea
-                                    readOnly
-                                    value={`<iframe src="${window.location.origin}/pages/${page?.slug}" width="100%" height="800" frameborder="0"></iframe>`}
-                                    className="w-full h-32 px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg text-sm font-mono text-slate-600 focus:outline-none resize-none"
-                                />
-                                <button
-                                    onClick={copyEmbedCode}
-                                    className="absolute top-2 right-2 p-2 bg-white border border-slate-200 rounded hover:bg-slate-50 text-slate-500"
-                                    title="Copy to clipboard"
-                                >
-                                    <Copy size={14} />
-                                </button>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">🔗 Direct Link (Shareable URL)</label>
+                                <div className="relative">
+                                    <input
+                                        type="text"
+                                        readOnly
+                                        value={`${window.location.origin}/pages/${page?.slug}`}
+                                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-mono text-slate-700 focus:outline-none pr-10"
+                                    />
+                                    <button
+                                        onClick={() => {
+                                            navigator.clipboard.writeText(`${window.location.origin}/pages/${page?.slug}`);
+                                            toast.success('Direct link copied!');
+                                        }}
+                                        className="absolute top-1.5 right-1.5 p-1.5 bg-white border border-slate-200 rounded hover:bg-slate-50 text-slate-500"
+                                        title="Copy Direct Link"
+                                    >
+                                        <Copy size={14} />
+                                    </button>
+                                </div>
                             </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">🖼️ iFrame Embed Code (For Websites)</label>
+                                <div className="relative">
+                                    <textarea
+                                        readOnly
+                                        value={`<iframe src="${window.location.origin}/pages/${page?.slug}" width="100%" height="800" frameborder="0"></iframe>`}
+                                        className="w-full h-24 px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg text-sm font-mono text-slate-600 focus:outline-none resize-none pr-10"
+                                    />
+                                    <button
+                                        onClick={copyEmbedCode}
+                                        className="absolute top-2 right-2 p-2 bg-white border border-slate-200 rounded hover:bg-slate-50 text-slate-500"
+                                        title="Copy iFrame Snippet"
+                                    >
+                                        <Copy size={14} />
+                                    </button>
+                                </div>
+                            </div>
+
                             <div className="bg-amber-50 text-amber-800 text-xs p-3 rounded-lg flex items-start gap-2">
                                 <Code size={16} className="shrink-0 mt-0.5" />
-                                <p>Ensure the status of the page is set to <strong>Published</strong> before embedding, otherwise visitors will see a 404 error.</p>
+                                <p>Ensure the status of the page is set to <strong>Published</strong> before sharing or embedding, otherwise visitors will see a 404 error.</p>
                             </div>
                         </div>
                         <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end">

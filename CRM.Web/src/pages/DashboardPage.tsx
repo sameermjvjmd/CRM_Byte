@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Users, Briefcase, TrendingUp, DollarSign, Clock } from 'lucide-react';
+import { Users, Briefcase, TrendingUp, Wallet, Clock } from 'lucide-react';
+import { formatCurrency } from '../utils/formatters';
 import { motion } from 'framer-motion';
 import api from '../api/api';
 import ActivitySummaryWidget from '../components/widgets/ActivitySummaryWidget';
@@ -50,9 +51,9 @@ const DashboardPage = () => {
                     trend="Active pipeline"
                 />
                 <StatCard
-                    icon={<DollarSign className="text-emerald-500" />}
+                    icon={<Wallet className="text-emerald-500" />}
                     label="Potential Value"
-                    value={`$${stats?.potentialValue.toLocaleString() || "0"}`}
+                    value={formatCurrency(stats?.potentialValue || 0)}
                     trend="Weighted pipeline"
                 />
                 <StatCard
