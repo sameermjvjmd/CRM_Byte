@@ -28,7 +28,8 @@ import CompanyDetailPage from './pages/CompanyDetailPage';
 import GroupDetailPage from './pages/GroupDetailPage';
 import LoginPage from './pages/LoginPage';
 import TwoFactorChallengePage from './pages/auth/TwoFactorChallengePage';
-import RegisterTenantPage from './pages/RegisterTenantPage';
+import GCCCompliancePage from './pages/GCCCompliancePage';
+import { LanguageProvider } from './context/LanguageContext';
 import ToolsPage from './pages/ToolsPage';
 import UserManagementPage from './pages/UserManagementPage';
 import TasksPage from './pages/TasksPage';
@@ -301,6 +302,12 @@ const AppContent = () => {
                                 </ProtectedRoute>
                             } />
 
+                            <Route path="/settings/gcc" element={
+                                <ProtectedRoute>
+                                    <GCCCompliancePage />
+                                </ProtectedRoute>
+                            } />
+
                             <Route path="/admin/audit-logs" element={
                                 <ProtectedRoute requiredRole="Admin">
                                     <AuditLogsPage />
@@ -331,8 +338,10 @@ function App() {
     return (
         <Router>
             <AuthProvider>
-                <Toaster position="top-right" />
-                <AppContent />
+                <LanguageProvider>
+                    <Toaster position="top-right" />
+                    <AppContent />
+                </LanguageProvider>
             </AuthProvider>
         </Router>
     );

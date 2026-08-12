@@ -155,6 +155,7 @@ builder.Services.AddScoped<CRM.Api.Services.Search.ISearchService, CRM.Api.Servi
 // Webhook Services (External Integrations)
 builder.Services.AddScoped<IWebhookService, WebhookService>();
 builder.Services.AddScoped<CRM.Api.Services.AI.IAIDealIntelligenceService, CRM.Api.Services.AI.AIDealIntelligenceService>();
+builder.Services.AddScoped<CRM.Api.Services.GCC.IGCCComplianceService, CRM.Api.Services.GCC.GCCComplianceService>();
 builder.Services.AddScoped<ICustomFieldService, CustomFieldService>();
 builder.Services.AddScoped<ICurrencyService, CurrencyService>();
 builder.Services.AddHttpClient(); // For webhook HTTP requests

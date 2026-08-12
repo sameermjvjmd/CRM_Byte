@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Search, Bell, ChevronDown, HelpCircle, LogOut, User, Settings, Shield, Building, TrendingUp, Menu } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { searchApi, type SearchResult } from '../api/searchApi';
 import { Filter } from 'lucide-react';
 import AdvancedSearchModal from './modals/AdvancedSearch/AdvancedSearchModal';
@@ -13,6 +14,7 @@ interface TopNavigationProps {
 const TopNavigation = ({ onToggleSidebar }: TopNavigationProps) => {
     const navigate = useNavigate();
     const { user, logout, hasRole } = useAuth();
+    const { language, setLanguage, t } = useLanguage();
     const [showUserMenu, setShowUserMenu] = useState(false);
 
     // Search State
@@ -195,6 +197,20 @@ const TopNavigation = ({ onToggleSidebar }: TopNavigationProps) => {
                 <button className="p-2 hover:bg-[#2A4A6F] rounded-lg transition-all" title="Help & Support">
                     <HelpCircle size={18} />
                 </button>
+
+                {/* Language Switcher */}
+                <div className="relative">
+                    <button
+                        onClick={() => {
+                            const newLang = language === 'en' ? 'ar' : 'en';
+                            setLanguage(newLang);
+                        }}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#2A4A6F] hover:bg-[#345985] text-white rounded-lg text-xs font-bold transition-all border border-indigo-400/20"
+                        title="Toggle Language / LTR ⇄ RTL"
+                    >
+                        <span>{language === 'en' ? '🇬🇧 EN' : '🇸🇦 العربية'}</span>
+                    </button>
+                </div>
 
                 {/* Notifications */}
                 <button className="relative p-2 hover:bg-[#2A4A6F] rounded-lg transition-all" title="Notifications">
