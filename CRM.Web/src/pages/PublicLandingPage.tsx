@@ -101,13 +101,23 @@ const PublicLandingPage: React.FC = () => {
                                                 <label className="block text-sm font-bold text-slate-700 mb-1">
                                                     {field.label} {field.required && <span className="text-red-500">*</span>}
                                                 </label>
-                                                <input
-                                                    type={field.type}
-                                                    required={field.required}
-                                                    onChange={(e) => setFormData({ ...formData, [field.key]: e.target.value })}
-                                                    className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all"
-                                                    placeholder={`Enter ${field.label}...`}
-                                                />
+                                                {field.type === 'textarea' || field.key === 'notes' || field.key === 'message' ? (
+                                                    <textarea
+                                                        required={field.required}
+                                                        rows={3}
+                                                        onChange={(e) => setFormData({ ...formData, [field.key]: e.target.value })}
+                                                        className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all"
+                                                        placeholder={`Enter ${field.label}...`}
+                                                    />
+                                                ) : (
+                                                    <input
+                                                        type={field.type}
+                                                        required={field.required}
+                                                        onChange={(e) => setFormData({ ...formData, [field.key]: e.target.value })}
+                                                        className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all"
+                                                        placeholder={`Enter ${field.label}...`}
+                                                    />
+                                                )}
                                             </div>
                                         ))}
                                         <button
@@ -118,7 +128,7 @@ const PublicLandingPage: React.FC = () => {
                                             {submitting ? 'Submitting...' : block.content.submitText}
                                         </button>
                                         <p className="text-xs text-center text-slate-400 mt-4">
-                                            Scale your business with Nexus CRM
+                                            Scale your business with Relavo CRM
                                         </p>
                                     </form>
                                 )}

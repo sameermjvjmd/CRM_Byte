@@ -15,13 +15,14 @@ import {
     Users
 } from 'lucide-react';
 import authApi from '../api/authApi';
+import { getCurrencySymbol } from '../utils/formatters';
 import type { RegisterTenantRequest } from '../types/auth';
 
 const plans = [
     {
         id: 'Free',
         name: 'Free',
-        price: '$0',
+        price: `${getCurrencySymbol()}0`,
         period: 'forever',
         features: ['Up to 5 users', 'Basic CRM features', 'Email support', '1GB storage'],
         icon: Zap,
@@ -30,7 +31,7 @@ const plans = [
     {
         id: 'Pro',
         name: 'Pro',
-        price: '$29',
+        price: `${getCurrencySymbol()}29`,
         period: 'per user/month',
         features: ['Unlimited users', 'Advanced analytics', 'Priority support', '50GB storage', 'API access'],
         icon: Sparkles,
@@ -70,6 +71,28 @@ const RegisterTenantPage = () => {
     const [isCheckingSubdomain, setIsCheckingSubdomain] = useState(false);
     const [subdomainAvailable, setSubdomainAvailable] = useState<boolean | null>(null);
     const [subdomainMessage, setSubdomainMessage] = useState<string>('');
+
+    // Dynamic Base Host for development vs production
+    const [baseHost, setBaseHost] = useState('');
+    const [baseProtocol, setBaseProtocol] = useState('');
+
+    useEffect(() => {
+        const hostname = window.location.hostname;
+        const port = window.location.port ? `:${window.location.port}` : '';
+        const protocol = window.location.protocol;
+        
+        // Ensure registration only happens on the main domain (not a tenant subdomain)
+        const isMainDomain = hostname === 'localhost' || hostname === 'nexuscrm.com' || hostname === 'www.nexuscrm.com' || hostname === 'relavocrm.com' || hostname === 'www.relavocrm.com';
+        
+        if (!isMainDomain) {
+            const mainHostname = hostname.includes('localhost') ? 'localhost' : 'relavocrm.com';
+            window.location.href = `${protocol}//${mainHostname}${port}/register`;
+            return;
+        }
+
+        setBaseHost(hostname.includes('localhost') ? `localhost${port}` : 'relavocrm.com');
+        setBaseProtocol(protocol);
+    }, []);
 
     // Auto-generate subdomain from company name
     useEffect(() => {
@@ -208,10 +231,10 @@ const RegisterTenantPage = () => {
                 <div className="text-center mb-8">
                     <div className="inline-flex items-center gap-3">
                         <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/30">
-                            <span className="text-white font-bold text-xl">Nx</span>
+                            <span className="text-white font-bold text-xl">Re</span>
                         </div>
                         <div className="text-left">
-                            <h1 className="text-2xl font-black text-white tracking-tight">NEXUS CRM</h1>
+                            <h1 className="text-2xl font-black text-white tracking-tight">RELAVO CRM</h1>
                             <p className="text-indigo-300 text-sm">Start your journey</p>
                         </div>
                     </div>
@@ -289,7 +312,7 @@ const RegisterTenantPage = () => {
                                             {!isCheckingSubdomain && subdomainAvailable === false && <AlertCircle className="w-5 h-5 text-red-500" />}
                                         </div>
                                     </div>
-                                    <span className="text-slate-400 text-sm">.bytesymphony.in</span>
+                                    <span className="text-slate-400 text-sm">.{baseHost || 'relavocrm.com'}</span>
                                 </div>
                                 {subdomainMessage && (
                                     <p className={`text-sm mt-2 ${subdomainAvailable ? 'text-green-400' : 'text-red-400'}`}>
@@ -407,7 +430,7 @@ const RegisterTenantPage = () => {
                 )}
 
                 {/* Step 3: Select Plan */}
-                {step === 3 && (
+                {step === 3 && !registrationComplete && (
                     <div className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 p-8">
                         <div className="text-center mb-8">
                             <h2 className="text-2xl font-bold text-white mb-2">Choose your plan</h2>
@@ -460,7 +483,7 @@ const RegisterTenantPage = () => {
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-slate-400">Subdomain</span>
-                                    <span className="text-white font-medium">{subdomain}.bytesymphony.in</span>
+                                    <span className="text-white font-medium">{subdomain}.{baseHost || 'relavocrm.com'}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-slate-400">Admin</span>
@@ -522,18 +545,18 @@ const RegisterTenantPage = () => {
                         <div className="bg-slate-800/50 rounded-xl p-4 mb-6">
                             <p className="text-slate-400 text-sm mb-2">Your CRM is available at:</p>
                             <a
-                                href={`https://${subdomain}.bytesymphony.in`}
+                                href={`${baseProtocol}//${subdomain}.${baseHost}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-xl font-bold text-indigo-400 hover:text-indigo-300 transition-colors"
                             >
-                                {subdomain}.bytesymphony.in
+                                {subdomain}.{baseHost || 'relavocrm.com'}
                             </a>
                         </div>
 
                         <div className="space-y-3">
                             <a
-                                href={`https://${subdomain}.bytesymphony.in`}
+                                href={`${baseProtocol}//${subdomain}.${baseHost}`}
                                 className="block w-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold py-3.5 rounded-xl hover:shadow-lg hover:shadow-indigo-500/30 transition-all"
                             >
                                 Go to Your CRM →

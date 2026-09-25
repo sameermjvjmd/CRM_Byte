@@ -18,6 +18,7 @@ namespace CRM.Api.Middleware
             "/api/tenants/check-subdomain",
             "/openapi",
             "/swagger",
+            "/scalar",
             "/health"
         };
 
@@ -28,6 +29,7 @@ namespace CRM.Api.Middleware
             "api",
             "app",
             "admin",
+            "crm",
             "localhost",
             "127.0.0.1"
         };
@@ -40,6 +42,13 @@ namespace CRM.Api.Middleware
 
         public async Task InvokeAsync(HttpContext context, ITenantContext tenantContext, ITenantService tenantService)
         {
+            // Skip tenant resolution for OPTIONS requests (CORS preflight)
+            if (context.Request.Method == "OPTIONS")
+            {
+                await _next(context);
+                return;
+            }
+
             var path = context.Request.Path.Value ?? "";
             
             // Skip tenant resolution for excluded paths
@@ -55,19 +64,26 @@ namespace CRM.Api.Middleware
 
             _logger.LogDebug("Host: {Host}, Extracted subdomain: {Subdomain}", host, subdomain);
 
-            // If no subdomain or reserved subdomain, check for X-Tenant header
+            // If no subdomain or reserved subdomain, check for X-Tenant header or query param
             if (string.IsNullOrEmpty(subdomain) || _reservedSubdomains.Contains(subdomain.ToLower()))
             {
+                // Check for 'tenant' query parameter (Dev/Test helper)
+                if (context.Request.Query.TryGetValue("tenant", out var tenantQuery) && 
+                    !string.IsNullOrWhiteSpace(tenantQuery.ToString()))
+                {
+                    subdomain = tenantQuery.ToString().Trim();
+                    _logger.LogInformation("Using tenant from query: {Subdomain}", subdomain);
+                }
                 // Check for X-Tenant header as fallback
-                if (context.Request.Headers.TryGetValue("X-Tenant", out var tenantHeader) && 
+                else if (context.Request.Headers.TryGetValue("X-Tenant", out var tenantHeader) && 
                     !string.IsNullOrWhiteSpace(tenantHeader.ToString()))
                 {
                     subdomain = tenantHeader.ToString().Trim();
-                    _logger.LogDebug("Using tenant from X-Tenant header: {Subdomain}", subdomain);
+                    _logger.LogInformation("Reserved subdomain '{ReservedSubdomain}' with X-Tenant header: {Subdomain}", subdomain, tenantHeader);
                 }
                 else
                 {
-                    _logger.LogDebug("Using default database (no tenant subdomain or header)");
+                    _logger.LogInformation("Using default database for reserved/empty subdomain: '{Subdomain}' (Host: {Host})", subdomain ?? "null", host);
                     await _next(context);
                     return;
                 }

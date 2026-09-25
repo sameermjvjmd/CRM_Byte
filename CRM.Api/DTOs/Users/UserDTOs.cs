@@ -13,6 +13,7 @@ namespace CRM.Api.DTOs.Users
         public DateTime? LastLoginAt { get; set; }
         public string Role { get; set; } = string.Empty;
         public int RoleId { get; set; }
+        public bool TwoFactorEnabled { get; set; }
     }
 
     public class CreateUserRequest

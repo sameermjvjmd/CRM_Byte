@@ -21,6 +21,7 @@ namespace CRM.Api.DTOs.Auth
         public string? AccessToken { get; set; }
         public string? RefreshToken { get; set; }
         public DateTime? ExpiresAt { get; set; }
+        public string? TwoFactorToken { get; set; }
         public UserInfo? User { get; set; }
     }
 
@@ -32,6 +33,7 @@ namespace CRM.Api.DTOs.Auth
         public string? AvatarUrl { get; set; }
         public List<string> Roles { get; set; } = new();
         public List<string> Permissions { get; set; } = new();
+        public bool TwoFactorEnabled { get; set; }
     }
 
     public class RegisterRequest
@@ -96,5 +98,41 @@ namespace CRM.Api.DTOs.Auth
         [Required]
         [MinLength(8)]
         public string NewPassword { get; set; } = string.Empty;
+    }
+
+    public class TwoFactorSetupResponse
+    {
+        public bool Success { get; set; }
+        public string Secret { get; set; } = string.Empty;
+        public string QrCodeUri { get; set; } = string.Empty;
+    }
+
+    public class TwoFactorEnableRequest
+    {
+        [Required]
+        public string Secret { get; set; } = string.Empty;
+        
+        [Required]
+        public string Code { get; set; } = string.Empty;
+    }
+
+    public class TwoFactorEnableResponse
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public List<string> RecoveryCodes { get; set; } = new();
+    }
+
+    public class TwoFactorValidateRequest
+    {
+        [Required]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        public string Code { get; set; } = string.Empty;
+        
+        // Temporary token from the initial login attempt to verify identity
+        [Required]
+        public string TempToken { get; set; } = string.Empty;
     }
 }

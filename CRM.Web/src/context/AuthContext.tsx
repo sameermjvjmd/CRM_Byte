@@ -1,10 +1,12 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import type { LoginRequest, RegisterRequest, AuthState } from '../types/auth';
 import authApi from '../api/authApi';
+import { currencyApi } from '../api/currencyApi';
 
 interface AuthContextType extends AuthState {
-    login: (data: LoginRequest) => Promise<{ success: boolean; message?: string }>;
+    login: (data: LoginRequest) => Promise<{ success: boolean; message?: string; twoFactorToken?: string }>;
     register: (data: RegisterRequest) => Promise<{ success: boolean; message?: string }>;
+    verify2FA: (email: string, code: string, tempToken: string) => Promise<{ success: boolean; message?: string }>;
     logout: () => Promise<void>;
     refreshUser: () => Promise<void>;
     hasPermission: (permission: string) => boolean;
@@ -45,6 +47,18 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                         accessToken: token,
                         refreshToken: authApi.getRefreshToken(),
                     });
+                    
+                    // Fetch tenant currencies and set base currency
+                    try {
+                        const currencies = await currencyApi.getCurrencies();
+                        const baseCurrency = currencies.find(c => c.isBaseCurrency);
+                        if (baseCurrency) {
+                            localStorage.setItem('nexus_base_currency', JSON.stringify(baseCurrency));
+                        }
+                        localStorage.setItem('nexus_all_currencies', JSON.stringify(currencies));
+                    } catch (e) {
+                        console.error('Failed to fetch currencies on init', e);
+                    }
                 } else {
                     // Try to refresh token
                     try {
@@ -98,10 +112,27 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
                     accessToken: response.accessToken || null,
                     refreshToken: response.refreshToken || null,
                 });
+                
+                // Fetch tenant currencies on login
+                try {
+                    const currencies = await currencyApi.getCurrencies();
+                    const baseCurrency = currencies.find(c => c.isBaseCurrency);
+                    if (baseCurrency) {
+                        localStorage.setItem('nexus_base_currency', JSON.stringify(baseCurrency));
+                    }
+                    localStorage.setItem('nexus_all_currencies', JSON.stringify(currencies));
+                } catch (e) {
+                    console.error('Failed to fetch currencies on login', e);
+                }
+                
                 return { success: true };
             }
 
-            return { success: false, message: response.message || 'Login failed' };
+            return {
+                success: false,
+                message: response.message || 'Login failed',
+                twoFactorToken: response.twoFactorToken
+            };
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : 'Login failed';
             return { success: false, message };
@@ -114,6 +145,28 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
             return { success: response.success, message: response.message };
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : 'Registration failed';
+            return { success: false, message };
+        }
+    }, []);
+
+    const verify2FA = useCallback(async (email: string, code: string, tempToken: string) => {
+        try {
+            const response = await authApi.validate2FA(email, code, tempToken);
+
+            if (response.success && response.user) {
+                setState({
+                    user: response.user,
+                    isAuthenticated: true,
+                    isLoading: false,
+                    accessToken: response.accessToken || null,
+                    refreshToken: response.refreshToken || null,
+                });
+                return { success: true };
+            }
+
+            return { success: false, message: response.message || 'Verification failed' };
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : 'Verification failed';
             return { success: false, message };
         }
     }, []);
@@ -162,6 +215,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         ...state,
         login,
         register,
+        verify2FA,
         logout,
         refreshUser,
         hasPermission,

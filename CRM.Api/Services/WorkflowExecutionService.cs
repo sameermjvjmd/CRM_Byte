@@ -55,6 +55,55 @@ namespace CRM.Api.Services
             );
         }
 
+        /// <summary>
+        /// Trigger workflows when a form is submitted (e.g., landing page, contact form)
+        /// </summary>
+        public async Task TriggerOnFormSubmission(string formId, Dictionary<string, string> formData)
+        {
+            try
+            {
+                _logger.LogInformation("Form submission received: {FormId} with {FieldCount} fields", formId, formData.Count);
+
+                // Get all active workflows for form submission trigger
+                var workflows = await _context.WorkflowRules
+                    .Where(w => w.IsActive && w.TriggerType == WorkflowTriggerTypes.OnFormSubmission)
+                    .OrderBy(w => w.Priority)
+                    .ToListAsync();
+
+                _logger.LogInformation("Found {Count} workflows for form submission", workflows.Count);
+
+                foreach (var workflow in workflows)
+                {
+                    // Check if workflow matches this specific form (if formId is specified in conditions)
+                    if (!string.IsNullOrEmpty(workflow.TriggerConditions))
+                    {
+                        try
+                        {
+                            var conditions = JsonSerializer.Deserialize<Dictionary<string, string>>(workflow.TriggerConditions);
+                            if (conditions != null && conditions.ContainsKey("formId"))
+                            {
+                                if (conditions["formId"] != formId)
+                                {
+                                    continue; // Skip this workflow, it's for a different form
+                                }
+                            }
+                        }
+                        catch
+                        {
+                            // If conditions parsing fails, continue anyway
+                        }
+                    }
+
+                    // Execute workflow with form data
+                    await ExecuteWorkflow(workflow, 0, formData);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error executing workflows for form submission: {FormId}", formId);
+            }
+        }
+
         private async Task ExecuteMatchingWorkflows(string triggerType, string entityType, int entityId, object entityData)
         {
             try
@@ -71,9 +120,22 @@ namespace CRM.Api.Services
                     "Found {Count} workflows for {TriggerType} on {EntityType} #{EntityId}",
                     workflows.Count, triggerType, entityType, entityId);
 
+                // If entityData is null or generic object, try to fetch the real entity
+                object? targetEntity = entityData;
+                if (targetEntity == null || targetEntity.GetType() == typeof(object))
+                {
+                   targetEntity = await FetchEntityAsync(entityType, entityId);
+                }
+
                 foreach (var workflow in workflows)
                 {
-                    await ExecuteWorkflow(workflow, entityId, entityData);
+                    // Check conditions
+                    if (!MatchesConditions(workflow, targetEntity))
+                    {
+                        continue;
+                    }
+
+                    await ExecuteWorkflow(workflow, entityId, entityData ?? targetEntity ?? new object());
                 }
             }
             catch (Exception ex)
@@ -392,38 +454,23 @@ namespace CRM.Api.Services
         {
             var parameters = ParseParameters(workflow.ActionParameters);
             var toRaw = parameters.GetValueOrDefault("to", "");
-            var subject = parameters.GetValueOrDefault("subject", $"Notification from Workflow: {workflow.Name}");
-            var body = parameters.GetValueOrDefault("body", "This is an automated email.");
+            var subjectRaw = parameters.GetValueOrDefault("subject", $"Notification from Workflow: {workflow.Name}");
+            var bodyRaw = parameters.GetValueOrDefault("body", "This is an automated email.");
             
-            // Resolve IEmailService
-            using var scope = _serviceProvider.CreateScope();
-            var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+            // Resolve Token Values
+            // We need to fetch the primary entity to resolve tokens
+            var primaryEntity = await FetchEntityAsync(workflow.EntityType, entityId);
+            
+            // Resolve Tokens in To, Subject, Body
+            string toEmail = ResolveTokens(toRaw, workflow.EntityType, primaryEntity, entityData);
+            string subject = ResolveTokens(subjectRaw, workflow.EntityType, primaryEntity, entityData);
+            string body = ResolveTokens(bodyRaw, workflow.EntityType, primaryEntity, entityData);
 
-            // Determine recipient email dynamically
-            string toEmail = "";
-            if (toRaw.Contains("@"))
-            {
-                toEmail = toRaw;
-            }
-            else if (toRaw.StartsWith("{") && toRaw.EndsWith("}"))
-            {
-                // Simple token replacement logic (e.g. {Contact.Email})
-                // Since 'entityData' is passed as object/anonymous, we'd need to parse it properly
-                // For MVP, we'll try to guess based on entity type if "to" is missing
-                
-                // TODO: Implement proper token replacement
-                // For now, if toRaw is placeholders, we try to extract from entity
-                if (workflow.EntityType == "Contact")
-                {
-                    var contact = await _context.Contacts.FindAsync(entityId);
-                    toEmail = contact?.Email ?? "";
-                }
-            }
-
+            // Fallback logic for recipient if still empty
             if (string.IsNullOrEmpty(toEmail) && workflow.EntityType == "Contact")
             {
                  // Default to contact's email if Contact workflow
-                 var contact = await _context.Contacts.FindAsync(entityId);
+                 var contact = primaryEntity as Contact;
                  toEmail = contact?.Email ?? "";
             }
 
@@ -432,9 +479,85 @@ namespace CRM.Api.Services
                 throw new Exception("Could not determine recipient email address");
             }
 
+            // Resolve IEmailService
+            using var scope = _serviceProvider.CreateScope();
+            var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+
             await emailService.SendEmailAsync(toEmail, subject, body, true);
             
             return new { sent = true, to = toEmail };
+        }
+
+        private string ResolveTokens(string template, string entityType, object? primaryEntity, object? entityData)
+        {
+            if (string.IsNullOrEmpty(template) || primaryEntity == null) return template;
+
+            var result = template;
+            var tokenStart = "{";
+            var tokenEnd = "}";
+            
+            // Find all tokens: {Entity.Property}
+            int currentIndex = 0;
+            while (currentIndex < result.Length)
+            {
+                int start = result.IndexOf(tokenStart, currentIndex);
+                if (start == -1) break;
+                
+                int end = result.IndexOf(tokenEnd, start);
+                if (end == -1) break;
+                
+                string token = result.Substring(start + 1, end - start - 1); // e.g., Contact.FirstName
+                string replacement = "";
+
+                // Try to resolve token
+                try 
+                {
+                    replacement = GetTokenValue(token, entityType, primaryEntity, entityData);
+                }
+                catch
+                {
+                    replacement = ""; // Or keep token? commonly empty string is safer
+                }
+
+                result = result.Remove(start, end - start + 1).Insert(start, replacement);
+                
+                // Advance index past the replacement
+                currentIndex = start + replacement.Length;
+            }
+
+            return result;
+        }
+
+        private string GetTokenValue(string token, string entityType, object primaryEntity, object? entityData)
+        {
+            // Token format: "Property" or "Entity.Property" or "Entity.Object.Property"
+            var parts = token.Split('.');
+            
+            // If token starts with EntityType (e.g. Contact.FirstName where EntityType=Contact)
+            // Or generic "Entity.Property"
+            object? currentObj = primaryEntity;
+            int startPart = 0;
+
+            if (parts.Length > 1 && (parts[0].Equals(entityType, StringComparison.OrdinalIgnoreCase) || parts[0].Equals("Entity", StringComparison.OrdinalIgnoreCase)))
+            {
+                startPart = 1;
+            }
+            
+            // Traverse properties
+            for (int i = startPart; i < parts.Length; i++)
+            {
+                if (currentObj == null) return "";
+                
+                var propName = parts[i];
+                var type = currentObj.GetType();
+                var prop = type.GetProperty(propName, BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance);
+                
+                if (prop == null) return ""; // Property not found
+                
+                currentObj = prop.GetValue(currentObj);
+            }
+
+            return currentObj?.ToString() ?? "";
         }
 
         private async Task<object> SendWebhook(WorkflowRule workflow, int entityId, object entityData)
@@ -491,6 +614,149 @@ namespace CRM.Api.Services
             catch
             {
                 return new Dictionary<string, string>();
+            }
+        }
+        private async Task<object?> FetchEntityAsync(string entityType, int entityId)
+        {
+            switch (entityType)
+            {
+                case "Contact": return await _context.Contacts.FindAsync(entityId);
+                case "Company": return await _context.Companies.FindAsync(entityId);
+                case "Opportunity": return await _context.Opportunities.FindAsync(entityId);
+                case "Quote": return await _context.Quotes.FindAsync(entityId);
+                case "Activity": return await _context.Activities.FindAsync(entityId);
+                default: return null;
+            }
+        }
+
+        private bool MatchesConditions(WorkflowRule rule, object? entity)
+        {
+            if (string.IsNullOrWhiteSpace(rule.TriggerConditions) || rule.TriggerConditions == "[]")
+            {
+                return true;
+            }
+
+            try
+            {
+                using (var doc = JsonDocument.Parse(rule.TriggerConditions))
+                {
+                    var root = doc.RootElement;
+                    var conditionsArray = root.ValueKind == JsonValueKind.Array ? root :
+                                         (root.TryGetProperty("conditions", out var p) ? p : root);
+
+                    if (conditionsArray.ValueKind != JsonValueKind.Array) return true;
+
+                    foreach (var condition in conditionsArray.EnumerateArray())
+                    {
+                        if (!condition.TryGetProperty("field", out var fieldProp)) continue;
+
+                        string field = fieldProp.GetString() ?? "";
+                        string op = condition.TryGetProperty("operator", out var opProp) ? opProp.GetString() ?? "equals" : "equals";
+                        string val = condition.TryGetProperty("value", out var valProp) ? valProp.GetString() ?? "" : "";
+
+                        // If entity is dictionary equivalent (e.g. JSON), use MatchProperty
+                        bool matched = false;
+                        if (entity is JsonElement jsonElement)
+                        {
+                            matched = MatchJsonProperty(jsonElement, field, op, val);
+                        }
+                        else if (entity != null)
+                        {
+                            matched = MatchEntityProperty(entity, field, op, val);
+                        }
+                        
+                        // Start with AND logic (all must match)
+                        // If we needed OR logic, the JSON structure would need "logic": "OR"
+                        if (!matched) return false;
+                    }
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to evaluate conditions for workflow {WorkflowId}", rule.Id);
+                return false;
+            }
+        }
+
+        private bool MatchEntityProperty(object entity, string field, string op, string value)
+        {
+            try
+            {
+                var type = entity.GetType();
+                var prop = type.GetProperty(field, BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance);
+                
+                // Allow nested properties e.g. "Contact.FirstName" if Entity is Quote and has Contact property
+                if (prop == null && field.Contains('.'))
+                {
+                    var parts = field.Split('.');
+                    object? currentObj = entity;
+                    foreach (var part in parts)
+                    {
+                        if (currentObj == null) return false;
+                        var p = currentObj.GetType().GetProperty(part, BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance);
+                        if (p == null) return false;
+                        currentObj = p.GetValue(currentObj);
+                    }
+                    
+                    var finalVal = currentObj?.ToString() ?? "";
+                    return EvaluateOperator(finalVal, op, value);
+                }
+
+                if (prop == null) return false;
+
+                var propValue = prop.GetValue(entity);
+                string actualValue = propValue?.ToString() ?? "";
+
+                return EvaluateOperator(actualValue, op, value);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private bool MatchJsonProperty(JsonElement element, string field, string op, string value)
+        {
+             // Simple single-level for now, or dot notation if needed
+             if (element.ValueKind == JsonValueKind.Object)
+             {
+                 if (element.TryGetProperty(field, out var prop))
+                 {
+                     string actual = prop.ToString();
+                     if (prop.ValueKind == JsonValueKind.String) actual = prop.GetString() ?? "";
+                     return EvaluateOperator(actual, op, value);
+                 }
+             }
+             return false;
+        }
+
+        private bool EvaluateOperator(string actualValue, string op, string targetValue)
+        {
+            switch (op.ToLower())
+            {
+                case "equals":
+                case "==":
+                    return actualValue.Equals(targetValue, StringComparison.OrdinalIgnoreCase);
+                case "notequals":
+                case "!=":
+                    return !actualValue.Equals(targetValue, StringComparison.OrdinalIgnoreCase);
+                case "contains":
+                    return actualValue.IndexOf(targetValue, StringComparison.OrdinalIgnoreCase) >= 0;
+                case "notcontains":
+                    return actualValue.IndexOf(targetValue, StringComparison.OrdinalIgnoreCase) < 0;
+                case "startswith":
+                    return actualValue.StartsWith(targetValue, StringComparison.OrdinalIgnoreCase);
+                case "endswith":
+                    return actualValue.EndsWith(targetValue, StringComparison.OrdinalIgnoreCase);
+                case "greaterthan":
+                case ">":
+                    return double.TryParse(actualValue, out double v1) && double.TryParse(targetValue, out double v2) && v1 > v2;
+                case "lessthan":
+                case "<":
+                    return double.TryParse(actualValue, out double v3) && double.TryParse(targetValue, out double v4) && v3 < v4;
+                default:
+                    return false;
             }
         }
     }

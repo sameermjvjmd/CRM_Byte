@@ -4,6 +4,7 @@ import {
     AlertCircle, Settings2, Shield, Eye, EyeOff
 } from 'lucide-react';
 import api from '../../api/api';
+import { toast } from 'react-hot-toast';
 
 interface EmailSettings {
     id: number;
@@ -113,9 +114,10 @@ const EmailSettingsPage = () => {
         try {
             await api.post('/EmailSettings', formData);
             await loadSettings();
-            setTestResult({ success: true, message: 'Email settings saved successfully!' });
+            toast.success('Email settings saved successfully!');
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to save settings');
+            const msg = err.response?.data?.message || 'Failed to save settings';
+            toast.error(msg);
         } finally {
             setSaving(false);
         }
@@ -123,20 +125,19 @@ const EmailSettingsPage = () => {
 
     const handleTest = async () => {
         setTesting(true);
-        setTestResult(null);
-        setError(null);
+        const toastId = toast.loading('Sending test email...');
 
         try {
             const response = await api.post('/EmailSettings/test', formData);
-            setTestResult(response.data);
             if (response.data.success) {
+                toast.success(response.data.message || 'Test email sent!', { id: toastId });
                 await loadSettings();
+            } else {
+                toast.error(response.data.message || 'Test failed', { id: toastId });
             }
         } catch (err: any) {
-            setTestResult({
-                success: false,
-                message: err.response?.data?.message || 'Test failed. Check your settings.'
-            });
+            const msg = err.response?.data?.message || 'Test failed. Check your settings.';
+            toast.error(msg, { id: toastId });
         } finally {
             setTesting(false);
         }
@@ -191,26 +192,6 @@ const EmailSettingsPage = () => {
                             </>
                         )}
                     </div>
-                </div>
-            )}
-
-            {error && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center gap-3">
-                    <XCircle className="w-5 h-5 text-red-600" />
-                    <span className="text-red-800">{error}</span>
-                </div>
-            )}
-
-            {testResult && (
-                <div className={`mb-6 p-4 rounded-xl border flex items-center gap-3 ${testResult.success ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-                    {testResult.success ? (
-                        <CheckCircle className="w-5 h-5 text-green-600" />
-                    ) : (
-                        <XCircle className="w-5 h-5 text-red-600" />
-                    )}
-                    <span className={testResult.success ? 'text-green-800' : 'text-red-800'}>
-                        {testResult.message}
-                    </span>
                 </div>
             )}
 

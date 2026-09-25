@@ -4,7 +4,8 @@ import type {
     ReportResult,
     SavedReport,
     CreateSavedReportRequest,
-    DashboardSummary
+    DashboardSummary,
+    ScheduledReport
 } from '../types/reporting';
 
 const BASE_URL = '/reports';
@@ -125,5 +126,35 @@ export const reportsApi = {
 
     deleteSavedReport: async (id: number) => {
         await api.delete(`${BASE_URL}/saved/${id}`);
+    },
+
+    // Scheduled Reports
+    getScheduledReports: async () => {
+        const response = await api.get<ScheduledReport[]>('/scheduled-reports');
+        return response.data;
+    },
+
+    getScheduledReport: async (id: number) => {
+        const response = await api.get<ScheduledReport>(`/scheduled-reports/${id}`);
+        return response.data;
+    },
+
+    createScheduledReport: async (data: Partial<ScheduledReport>) => {
+        const response = await api.post<ScheduledReport>('/scheduled-reports', data);
+        return response.data;
+    },
+
+    updateScheduledReport: async (id: number, data: Partial<ScheduledReport>) => {
+        await api.put(`/scheduled-reports/${id}`, data);
+    },
+
+    deleteScheduledReport: async (id: number) => {
+        await api.delete(`/scheduled-reports/${id}`);
+    },
+
+    // Generic Export
+    exportReport: async (entity: string, format: 'csv' | 'pdf' | 'excel') => {
+        const response = await api.get(`${BASE_URL}/export/${entity}/${format}`, { responseType: 'blob' });
+        return response.data;
     }
 };

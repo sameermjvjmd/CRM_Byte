@@ -16,6 +16,16 @@ namespace CRM.Api.Services.Email
             string? cc,
             string? bcc,
             List<string>? attachmentPaths = null);
+
+        // Email with byte array attachments
+        Task SendEmailAsync(
+            string to, 
+            string subject, 
+            string body, 
+            bool isHtml,
+            string? cc, 
+            string? bcc, 
+            Dictionary<string, byte[]>? attachments);
         
         // Template-based email
         Task SendEmailWithTemplateAsync(string to, int templateId, Dictionary<string, string> placeholders);

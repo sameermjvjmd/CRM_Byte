@@ -81,12 +81,11 @@ namespace CRM.Api.Services.Import
                 if (request.EntityType == "Contact")
                 {
                     await ImportContactsAsync(filePath, extension, request, result);
-                }
-                else
-                {
-                    result.ErrorCount++;
-                    result.Errors.Add("Unsupported entity type for import");
-                }
+            }
+            else if (request.EntityType == "Company")
+            {
+               await ImportCompaniesAsync(filePath, extension, request, result);
+            }
             }
             catch (Exception ex)
             {
@@ -158,13 +157,13 @@ namespace CRM.Api.Services.Import
 
         private async Task ImportContactsAsync(string path, string extension, ImportMappingRequest request, ImportResult result)
         {
-            var contactsToAdd = new List<Contact>();
+            var parsedContacts = new List<Contact>();
 
+            // 1. Parse File into Objects
             if (extension == ".csv")
             {
                 using var reader = new StreamReader(path);
                 using var csv = new CsvReader(reader, CultureInfo.InvariantCulture);
-                // We'll read manually to handle mapping
                 csv.Read();
                 csv.ReadHeader();
                 
@@ -174,12 +173,15 @@ namespace CRM.Api.Services.Import
                     {
                         var contact = new Contact { CreatedAt = DateTime.UtcNow, LastModifiedAt = DateTime.UtcNow };
                         MapRowToContact(contact, header => csv.GetField(header), request.FieldMapping);
-                        contactsToAdd.Add(contact);
+                        if (!string.IsNullOrEmpty(contact.FirstName) || !string.IsNullOrEmpty(contact.LastName) || !string.IsNullOrEmpty(contact.Email))
+                        {
+                            parsedContacts.Add(contact);
+                        }
                     }
                     catch (Exception ex)
                     {
                         result.ErrorCount++;
-                        result.Errors.Add($"Row error: {ex.Message}");
+                        result.Errors.Add($"Row parse error: {ex.Message}");
                     }
                 }
             }
@@ -187,80 +189,159 @@ namespace CRM.Api.Services.Import
             {
                 using var workbook = new XLWorkbook(path);
                 var worksheet = workbook.Worksheet(1);
-                var headers = worksheet.FirstRowUsed().CellsUsed().Select(c => c.GetString()).ToList();
+                var headerRow = worksheet.FirstRowUsed();
+                if (headerRow == null) return;
+
+                var headers = headerRow.CellsUsed().Select(c => c.GetString()).ToList();
 
                 foreach (var row in worksheet.RowsUsed().Skip(1))
                 {
                     try
                     {
                         var contact = new Contact { CreatedAt = DateTime.UtcNow, LastModifiedAt = DateTime.UtcNow };
-                        // Create a map helper
                         MapRowToContact(contact, header => {
-                            // Find index of header
                             var index = headers.IndexOf(header);
                             if (index == -1) return null;
                             return row.Cell(index + 1).GetString();
                         }, request.FieldMapping);
-                        contactsToAdd.Add(contact);
+
+                        if (!string.IsNullOrEmpty(contact.FirstName) || !string.IsNullOrEmpty(contact.LastName) || !string.IsNullOrEmpty(contact.Email))
+                        {
+                            parsedContacts.Add(contact);
+                        }
                     }
                     catch (Exception ex) 
                     {
                          result.ErrorCount++;
-                         result.Errors.Add($"Row error: {ex.Message}");
+                         result.Errors.Add($"Row parse error: {ex.Message}");
                     }
                 }
             }
 
-            // Batch Process and Save
-            // Look up companies if needed
-            var companyNames = contactsToAdd.Where(c => c.Company != null && !string.IsNullOrEmpty(c.Company.Name))
+            // 2. Pre-fetch existing data for verification
+            var emails = parsedContacts.Where(c => !string.IsNullOrEmpty(c.Email)).Select(c => c.Email).Distinct().ToList();
+            var existingContacts = new List<Contact>();
+            if (emails.Any())
+            {
+                existingContacts = await _context.Contacts
+                    .Where(c => emails.Contains(c.Email))
+                    .ToListAsync();
+            }
+
+            // Company Handling (Simple cache)
+            var companyNames = parsedContacts.Where(c => c.Company != null && !string.IsNullOrEmpty(c.Company.Name))
                                             .Select(c => c.Company.Name).Distinct().ToList();
-            
             var existingCompanies = await _context.Companies
                                                   .Where(c => companyNames.Contains(c.Name))
                                                   .ToListAsync();
 
-            foreach (var contact in contactsToAdd)
+            // 3. Company Linkage (Pre-pass)
+            var namesToResolve = parsedContacts.Where(c => c.Company != null).Select(c => c.Company.Name).Distinct().ToList();
+            foreach (var name in namesToResolve)
             {
-                if (contact.Company != null)
+                if (!existingCompanies.Any(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 {
-                    var existing = existingCompanies.FirstOrDefault(c => c.Name.Equals(contact.Company.Name, StringComparison.InvariantCultureIgnoreCase));
-                    if (existing != null)
+                    var newComp = new Company { Name = name, CreatedAt = DateTime.UtcNow, LastModifiedAt = DateTime.UtcNow };
+                    _context.Companies.Add(newComp);
+                }
+            }
+            try 
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                var msg = "Company Save Error: " + ex.Message;
+                if (ex.InnerException != null) msg += " Inner: " + ex.InnerException.Message;
+                result.Errors.Add(msg);
+                return; // Stop here if companies failed
+            }
+
+            // Re-fetch all relevant companies to get IDs
+            var allComps = await _context.Companies.Where(c => namesToResolve.Contains(c.Name)).ToListAsync();
+            var companyIdMap = allComps.ToDictionary(c => c.Name, c => c.Id, StringComparer.OrdinalIgnoreCase);
+
+            // 4. Process Contacts
+            foreach (var incoming in parsedContacts)
+            {
+                if (incoming.Company != null)
+                {
+                    if (companyIdMap.TryGetValue(incoming.Company.Name, out var companyId))
                     {
-                        contact.Company = null;
-                        contact.CompanyId = existing.Id;
+                        incoming.CompanyId = companyId;
+                        incoming.Company = null;
+                    }
+                }
+
+                // Duplicate Check
+                Contact match = null;
+                if (!string.IsNullOrEmpty(incoming.Email))
+                {
+                    match = existingContacts.FirstOrDefault(c => c.Email.Equals(incoming.Email, StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (match != null)
+                {
+                    if (request.UpdateExisting)
+                    {
+                        UpdateContactProperties(match, incoming);
+                        match.LastModifiedAt = DateTime.UtcNow;
+                        result.SuccessCount++; 
                     }
                     else
                     {
-                        // It will create new company because Contact.Company object is set
-                        // We might want to fix duplication if multiple contacts have same new company in this batch
-                        var newCompInBatch = existingCompanies.FirstOrDefault(c => c.Name == contact.Company.Name);
-                         if (newCompInBatch == null) {
-                             // It's truly new
-                             contact.Company.CreatedAt = DateTime.UtcNow;
-                             contact.Company.LastModifiedAt = DateTime.UtcNow;
-                             // Add to local cache to prevent duplicates in batch
-                             existingCompanies.Add(contact.Company);
-                         } else {
-                             contact.Company = null;
-                             contact.CompanyId = newCompInBatch.Id;
-                         }
+                        result.Skipped.Add($"Skipped duplicate: {incoming.Email}");
                     }
                 }
-                
-                // Duplicate Email Check? 
-                if (!string.IsNullOrEmpty(contact.Email))
+                else
                 {
-                     // For performance, checking one by one is slow. But for safety...
-                     // Ideally we pre-fetch emails or rely on DB constraint exceptions
+                    _context.Contacts.Add(incoming);
+                    result.SuccessCount++;
                 }
 
-                _context.Contacts.Add(contact);
-                result.SuccessCount++;
+                try 
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (Exception ex)
+                {
+                    result.SuccessCount--; // Revert count
+                    var msg = $"Error saving {incoming.Email}: " + ex.Message;
+                    if (ex.InnerException != null) msg += " Inner: " + ex.InnerException.Message;
+                    result.Errors.Add(msg);
+                    // Detach the failed entity to avoid block subsequent saves
+                    _context.Entry(incoming).State = EntityState.Detached;
+                }
             }
+            result.TotalProcessed = parsedContacts.Count; 
+        }
 
-            await _context.SaveChangesAsync();
-            result.TotalProcessed = result.SuccessCount + result.ErrorCount;
+        private void UpdateContactProperties(Contact target, Contact source)
+        {
+            // Simple reflection copy for non-null/non-empty fields
+            var props = typeof(Contact).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string));
+            foreach (var prop in props)
+            {
+                var val = prop.GetValue(source) as string;
+                if (!string.IsNullOrEmpty(val))
+                {
+                    prop.SetValue(target, val);
+                }
+            }
+            // Handle CompanyId update
+            if (source.CompanyId.HasValue && source.CompanyId.Value != 0)
+            {
+                target.CompanyId = source.CompanyId;
+            }
+            if (source.Company != null)
+            {
+                // Complex case: switch company if source has new company object?
+                // For now simpler to respect CompanyId if resolved.
+                if (target.CompanyId == null && source.Company != null)
+                {
+                    target.Company = source.Company;
+                }
+            }
         }
 
         private void MapRowToContact(Contact contact, Func<string, string> getValue, Dictionary<string, string> mapping)
@@ -289,6 +370,144 @@ namespace CRM.Api.Services.Import
                         }
                         // Add more type conversions if needed (e.g. Phone, Date)
                     }
+                }
+            }
+        }
+
+        private async Task ImportCompaniesAsync(string path, string extension, ImportMappingRequest request, ImportResult result)
+        {
+            var parsedCompanies = new List<Company>();
+
+            // 1. Parse File
+            if (extension == ".csv")
+            {
+                using var reader = new StreamReader(path);
+                using var csv = new CsvReader(reader, CultureInfo.InvariantCulture);
+                csv.Read();
+                csv.ReadHeader();
+                
+                while (csv.Read())
+                {
+                    try
+                    {
+                        var company = new Company { CreatedAt = DateTime.UtcNow, LastModifiedAt = DateTime.UtcNow };
+                        MapRowToCompany(company, header => csv.GetField(header), request.FieldMapping);
+                        if (!string.IsNullOrEmpty(company.Name))
+                        {
+                            parsedCompanies.Add(company);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        result.ErrorCount++;
+                        result.Errors.Add($"Row parse error: {ex.Message}");
+                    }
+                }
+            }
+            else if (extension == ".xlsx")
+            {
+                using var workbook = new XLWorkbook(path);
+                var worksheet = workbook.Worksheet(1);
+                var headerRow = worksheet.FirstRowUsed();
+                if (headerRow == null) return;
+
+                var headers = headerRow.CellsUsed().Select(c => c.GetString()).ToList();
+
+                foreach (var row in worksheet.RowsUsed().Skip(1))
+                {
+                    try
+                    {
+                        var company = new Company { CreatedAt = DateTime.UtcNow, LastModifiedAt = DateTime.UtcNow };
+                        MapRowToCompany(company, header => {
+                            var index = headers.IndexOf(header);
+                            if (index == -1) return null;
+                            return row.Cell(index + 1).GetString();
+                        }, request.FieldMapping);
+
+                        if (!string.IsNullOrEmpty(company.Name))
+                        {
+                            parsedCompanies.Add(company);
+                        }
+                    }
+                    catch (Exception ex) 
+                    {
+                         result.ErrorCount++;
+                         result.Errors.Add($"Row parse error: {ex.Message}");
+                    }
+                }
+            }
+
+            // 2. Processing
+            var names = parsedCompanies.Select(c => c.Name).Distinct().ToList();
+            var existingCompanies = await _context.Companies
+                .Where(c => names.Contains(c.Name))
+                .ToListAsync();
+
+            foreach (var incoming in parsedCompanies)
+            {
+                var match = existingCompanies.FirstOrDefault(c => c.Name.Equals(incoming.Name, StringComparison.OrdinalIgnoreCase));
+                
+                if (match != null)
+                {
+                    if (request.UpdateExisting)
+                    {
+                        UpdateCompanyProperties(match, incoming);
+                        match.LastModifiedAt = DateTime.UtcNow;
+                        result.SuccessCount++; 
+                    }
+                    else
+                    {
+                        result.Skipped.Add($"Skipped duplicate: {incoming.Name}");
+                    }
+                }
+                else
+                {
+                    _context.Companies.Add(incoming);
+                    result.SuccessCount++;
+                }
+
+                try 
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (Exception ex)
+                {
+                    result.SuccessCount--; 
+                    var msg = $"Error saving {incoming.Name}: " + ex.Message;
+                    result.Errors.Add(msg);
+                    _context.Entry(incoming).State = EntityState.Detached;
+                }
+            }
+            result.TotalProcessed = parsedCompanies.Count; 
+        }
+
+        private void UpdateCompanyProperties(Company target, Company source)
+        {
+            var props = typeof(Company).GetProperties().Where(p => p.CanWrite && p.PropertyType == typeof(string));
+            foreach (var prop in props)
+            {
+                var val = prop.GetValue(source) as string;
+                if (!string.IsNullOrEmpty(val))
+                {
+                    prop.SetValue(target, val);
+                }
+            }
+        }
+
+        private void MapRowToCompany(Company company, Func<string, string> getValue, Dictionary<string, string> mapping)
+        {
+            foreach (var map in mapping)
+            {
+                var header = map.Key;
+                var propName = map.Value;
+                var value = getValue(header);
+
+                if (string.IsNullOrWhiteSpace(value)) continue;
+
+                var prop = typeof(Company).GetProperty(propName);
+                if (prop != null && prop.CanWrite && prop.PropertyType == typeof(string))
+                {
+                    prop.SetValue(company, value);
                 }
             }
         }

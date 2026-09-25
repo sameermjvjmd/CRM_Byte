@@ -20,9 +20,10 @@ const getTenant = (): string | null => {
 
     // For URLs like: byte.crm.bytesymphony.in (4+ parts)
     // Or: byte.bytesymphony.in (3 parts where first is tenant)
-    if (parts.length >= 3) {
+    // Or local dev: byte.localhost (2 parts)
+    if (parts.length >= 3 || (parts.length === 2 && parts[1] === 'localhost')) {
         const firstPart = parts[0].toLowerCase();
-        // Skip reserved subdomains
+        // Skip reserved subdomains (these should use default database)
         const reserved = ['www', 'app', 'api', 'admin', 'crm', 'mail', 'ftp'];
         if (!reserved.includes(firstPart)) {
             return firstPart;
@@ -36,13 +37,13 @@ const getTenant = (): string | null => {
 const getApiBaseUrl = (): string => {
     const hostname = window.location.hostname;
 
-    // Local development
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-        return 'http://localhost:5000/api';
+    // Local development (including subdomains of localhost)
+    if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost')) {
+        return '/api';
     }
 
     // Production
-    return 'https://api.bytesymphony.in/api';
+    return 'https://api.relavocrm.com/api';
 };
 
 const api = axios.create({
@@ -51,6 +52,8 @@ const api = axios.create({
         'Content-Type': 'application/json',
     },
 });
+
+console.log('API Base URL:', getApiBaseUrl());
 
 // Request interceptor - add auth token and tenant header to requests
 api.interceptors.request.use(

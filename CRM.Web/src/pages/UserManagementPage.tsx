@@ -5,11 +5,14 @@ import type { UserDto, CreateUserRequest } from '../types/auth'; // Updated type
 import UserFormModal from '../components/users/UserFormModal';
 import {
     Shield, UserPlus, ArrowLeft, Search, ShieldCheck,
-    Edit2, Trash2, Power, CheckCircle
+    Edit2, Trash2, Power, CheckCircle, ShieldOff
 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 const UserManagementPage = () => {
     const navigate = useNavigate();
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [users, setUsers] = useState<UserDto[]>([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -44,27 +47,71 @@ const UserManagementPage = () => {
     };
 
     const handleToggleStatus = async (user: UserDto) => {
-        if (!confirm(`Are you sure you want to ${user.isActive ? 'deactivate' : 'activate'} ${user.fullName}?`)) return;
+        const confirmed = await confirm({
+            title: `${user.isActive ? 'Deactivate' : 'Activate'} User`,
+            message: `Are you sure you want to ${user.isActive ? 'deactivate' : 'activate'} ${user.fullName}?`,
+            confirmText: user.isActive ? 'Deactivate' : 'Activate',
+            type: user.isActive ? 'warning' : 'info'
+        });
 
-        try {
-            await usersApi.toggleStatus(user.id);
-            // Optimistic update or refresh
-            setUsers(users.map(u => u.id === user.id ? { ...u, isActive: !u.isActive } : u));
-        } catch (error) {
-            console.error('Error toggling status', error);
-            alert('Failed to update status');
+        if (confirmed) {
+            try {
+                showLoading();
+                await usersApi.toggleStatus(user.id);
+                setUsers(users.map(u => u.id === user.id ? { ...u, isActive: !u.isActive } : u));
+                toast.success(`User ${user.isActive ? 'deactivated' : 'activated'} successfully`);
+            } catch (error) {
+                console.error('Error toggling status', error);
+                toast.error('Failed to update status');
+            } finally {
+                close();
+            }
         }
     };
 
     const handleDeleteUser = async (user: UserDto) => {
-        if (!confirm(`Are you sure you want to PERMANENTLY DELETE ${user.fullName}? This cannot be undone.`)) return;
+        const confirmed = await confirm({
+            title: 'Delete User',
+            message: `Are you sure you want to PERMANENTLY DELETE ${user.fullName}? This cannot be undone.`,
+            confirmText: 'Delete Permanently',
+            type: 'delete'
+        });
 
-        try {
-            await usersApi.deleteUser(user.id);
-            setUsers(users.filter(u => u.id !== user.id));
-        } catch (error) {
-            console.error('Error deleting user', error);
-            alert('Failed to delete user');
+        if (confirmed) {
+            try {
+                showLoading();
+                await usersApi.deleteUser(user.id);
+                setUsers(users.filter(u => u.id !== user.id));
+                toast.success('User deleted successfully');
+            } catch (error) {
+                console.error('Error deleting user', error);
+                toast.error('Failed to delete user');
+            } finally {
+                close();
+            }
+        }
+    };
+
+    const handleDisable2FA = async (user: UserDto) => {
+        const confirmed = await confirm({
+            title: 'Disable 2FA',
+            message: `Are you sure you want to DISABLE 2FA for ${user.fullName}? They will be able to login with just their password.`,
+            confirmText: 'Disable 2FA',
+            type: 'warning'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await usersApi.disableTwoFactor(user.id);
+                setUsers(users.map(u => u.id === user.id ? { ...u, twoFactorEnabled: false } : u));
+                toast.success('2FA disabled successfully');
+            } catch (error) {
+                console.error('Error disabling 2FA', error);
+                toast.error('Failed to disable 2FA');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -83,9 +130,10 @@ const UserManagementPage = () => {
             }
             setIsModalOpen(false);
             fetchUsers(); // Refresh list
+            toast.success(`User ${editingUser ? 'updated' : 'created'} successfully`);
         } catch (error) {
             console.error('Error saving user', error);
-            alert('Failed to save user. Please try again.');
+            toast.error('Failed to save user. Please try again.');
         } finally {
             setIsSubmitting(false);
         }
@@ -144,7 +192,7 @@ const UserManagementPage = () => {
                         </div>
                     </div>
 
-                    <table className="w-full text-left border-collapse act-table">
+                    <table className="w-full text-left border-collapse crm-table">
                         <thead>
                             <tr>
                                 <th className="px-6 py-4">Full Name & Identity</th>
@@ -206,7 +254,7 @@ const UserManagementPage = () => {
                                             {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : 'NEVER'}
                                         </td>
                                         <td className="px-6 py-4 text-right">
-                                            <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <div className="flex items-center justify-end gap-1">
                                                 <button
                                                     onClick={() => handleToggleStatus(user)}
                                                     className={`p-1.5 rounded transition-colors ${user.isActive
@@ -231,6 +279,15 @@ const UserManagementPage = () => {
                                                 >
                                                     <Trash2 size={14} />
                                                 </button>
+                                                {user.twoFactorEnabled && (
+                                                    <button
+                                                        onClick={() => handleDisable2FA(user)}
+                                                        className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded transition-colors"
+                                                        title="Disable 2FA"
+                                                    >
+                                                        <ShieldOff size={14} />
+                                                    </button>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>
@@ -248,6 +305,7 @@ const UserManagementPage = () => {
                 initialData={editingUser}
                 isSubmitting={isSubmitting}
             />
+            {ConfirmComponent}
         </div>
     );
 };

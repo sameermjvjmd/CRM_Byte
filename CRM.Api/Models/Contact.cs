@@ -61,7 +61,7 @@ namespace CRM.Api.Models
         
         // Custom Fields (Runtime only)
         [NotMapped]
-        public IEnumerable<CustomFieldValue>? CustomValues { get; set; }
+        public IEnumerable<CustomFields.CustomFieldValue>? CustomValues { get; set; }
         
         [StringLength(50)]
         public string? Country { get; set; }
@@ -96,8 +96,7 @@ namespace CRM.Api.Models
         [StringLength(255)]
         public string? Website { get; set; }
 
-        // Contact Photo
-        [StringLength(500)]
+        // Contact Photo (Can store Base64 or local path)
         public string? PhotoUrl { get; set; }
 
         // Contact Source for tracking

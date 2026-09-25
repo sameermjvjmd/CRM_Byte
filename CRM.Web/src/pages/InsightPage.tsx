@@ -1,4 +1,5 @@
 import { TrendingUp, Users, DollarSign, Activity, Calendar, Target } from 'lucide-react';
+import { getCurrencySymbol } from '../utils/formatters';
 
 const InsightPage = () => {
     return (
@@ -16,7 +17,7 @@ const InsightPage = () => {
                         <TrendingUp size={24} />
                         <span className="text-xs font-black uppercase tracking-widest opacity-80">Revenue</span>
                     </div>
-                    <div className="text-3xl font-black">$847K</div>
+                    <div className="text-3xl font-black">{getCurrencySymbol()}847K</div>
                     <div className="text-xs font-bold opacity-80 mt-2">+12.5% from last month</div>
                 </div>
 
@@ -34,7 +35,7 @@ const InsightPage = () => {
                         <DollarSign size={24} />
                         <span className="text-xs font-black uppercase tracking-widest opacity-80">Pipeline</span>
                     </div>
-                    <div className="text-3xl font-black">$2.1M</div>
+                    <div className="text-3xl font-black">{getCurrencySymbol()}2.1M</div>
                     <div className="text-xs font-bold opacity-80 mt-2">34 active deals</div>
                 </div>
 
@@ -97,9 +98,9 @@ const InsightPage = () => {
                 <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Top Performing Contacts</h3>
                 <div className="grid grid-cols-3 gap-4">
                     {[
-                        { name: 'ByteSymphony Inc.', revenue: '$125K', deals: 8 },
-                        { name: 'TechCorp Solutions', revenue: '$98K', deals: 5 },
-                        { name: 'Digital Dynamics', revenue: '$87K', deals: 6 },
+                        { name: 'ByteSymphony Inc.', revenue: `${getCurrencySymbol()}125K`, deals: 8 },
+                        { name: 'TechCorp Solutions', revenue: `${getCurrencySymbol()}98K`, deals: 5 },
+                        { name: 'Digital Dynamics', revenue: `${getCurrencySymbol()}87K`, deals: 6 },
                     ].map((contact) => (
                         <div key={contact.name} className="p-4 bg-slate-50 rounded-lg border border-slate-100">
                             <div className="text-sm font-black text-slate-900 mb-2 uppercase">{contact.name}</div>

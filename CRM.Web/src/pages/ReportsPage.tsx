@@ -6,23 +6,67 @@ import {
     Calendar, FileText, Download, Plus, Filter,
     Play, MoreHorizontal
 } from 'lucide-react';
+import {
+    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+    PieChart as RePieChart, Pie, Cell
+} from 'recharts';
 import type { DashboardSummary, SavedReport } from '../types/reporting';
-import { formatCurrency } from '../utils/formatters';
+import { formatCurrency, getCurrencySymbol } from '../utils/formatters';
 import ReportBuilderModal from '../components/reports/ReportBuilderModal';
 import toast from 'react-hot-toast';
+import { ContactsReportView, CompaniesReportView, OpportunitiesReportView, ActivitiesReportView } from '../components/reports/StandardReportViews';
+import ScheduledReportsList from '../components/reports/ScheduledReportsList';
+import ScheduleReportModal from '../components/reports/ScheduleReportModal';
+import { ChevronDown, CalendarClock } from 'lucide-react';
+import { useConfirm } from '../hooks/useConfirm';
 
 const ReportsPage = () => {
-    const [activeTab, setActiveTab] = useState<'dashboard' | 'standard' | 'custom'>('dashboard');
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
+    const [activeTab, setActiveTab] = useState<'dashboard' | 'standard' | 'custom' | 'scheduled'>('dashboard');
     const [dashboardData, setDashboardData] = useState<DashboardSummary | null>(null);
     const [savedReports, setSavedReports] = useState<SavedReport[]>([]);
     const [loading, setLoading] = useState(true);
     const [isBuilderOpen, setIsBuilderOpen] = useState(false);
     const [selectedReport, setSelectedReport] = useState<SavedReport | null>(null);
+    const [pipelineData, setPipelineData] = useState<any[]>([]);
+    const [activityTypeData, setActivityTypeData] = useState<any[]>([]);
+    const [viewingReport, setViewingReport] = useState<string | null>(null);
+
+    // Scheduling
+    const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+    const [scheduleTarget, setScheduleTarget] = useState<{ type: 'Standard' | 'Custom', name?: string, id?: number } | null>(null);
+
+    // Export Dropdown State
+    const [openExportMenu, setOpenExportMenu] = useState<string | null>(null);
 
     useEffect(() => {
         fetchDashboardData();
         fetchSavedReports();
+        fetchChartData();
     }, []);
+
+    const fetchChartData = async () => {
+        try {
+            const pipelineRes = await reportsApi.getPipelineSummary();
+            if (pipelineRes.byStage) {
+                setPipelineData(pipelineRes.byStage.map((s: any) => ({
+                    name: s.stage,
+                    value: s.value,
+                    count: s.count
+                })));
+            }
+
+            const activityRes = await reportsApi.getActivitySummary();
+            if (activityRes.byType) {
+                setActivityTypeData(activityRes.byType.map((t: any) => ({
+                    name: t.type,
+                    value: t.count
+                })));
+            }
+        } catch (error) {
+            console.error('Error fetching chart data:', error);
+        }
+    };
 
     const fetchDashboardData = async () => {
         try {
@@ -55,45 +99,39 @@ const ReportsPage = () => {
     };
 
     const handleDeleteReport = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this report?')) return;
-        try {
-            await reportsApi.deleteSavedReport(id);
-            toast.success('Report deleted');
-            fetchSavedReports();
-        } catch (error) {
-            console.error(error);
-            toast.error('Failed to delete report');
+        const confirmed = await confirm({
+            title: 'Delete Custom Report',
+            message: 'Are you sure you want to delete this report? This action cannot be undone.',
+            confirmText: 'Delete Report',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await reportsApi.deleteSavedReport(id);
+                toast.success('Report deleted');
+                fetchSavedReports();
+            } catch (error) {
+                console.error(error);
+                toast.error('Failed to delete report');
+            } finally {
+                close();
+            }
         }
     };
 
-    const handleExport = async (reportId: string) => {
-        const toastId = toast.loading('Generating export...');
+    const handleExport = async (reportId: string, format: 'csv' | 'pdf' | 'excel' = 'csv') => {
+        setOpenExportMenu(null);
+        const toastId = toast.loading(`Generating ${format.toUpperCase()} export...`);
         try {
-            let blob: any;
-            let filename = `${reportId}_export.csv`;
-
-            switch (reportId) {
-                case 'contacts':
-                    blob = await reportsApi.exportContactsCsv();
-                    break;
-                case 'companies':
-                    blob = await reportsApi.exportCompaniesCsv();
-                    break;
-                case 'opportunities':
-                    blob = await reportsApi.exportOpportunitiesCsv();
-                    break;
-                case 'activities':
-                    blob = await reportsApi.exportActivitiesCsv();
-                    break;
-                default:
-                    throw new Error('Unknown report type');
-            }
+            const blob = await reportsApi.exportReport(reportId, format);
 
             // Create download link
             const url = window.URL.createObjectURL(new Blob([blob]));
             const link = document.createElement('a');
             link.href = url;
-            link.setAttribute('download', filename);
+            link.setAttribute('download', `${reportId}_export_${new Date().toISOString().slice(0, 10)}.${format === 'excel' ? 'xlsx' : format}`);
             document.body.appendChild(link);
             link.click();
             link.parentNode?.removeChild(link);
@@ -102,6 +140,11 @@ const ReportsPage = () => {
             console.error(error);
             toast.error('Failed to export report', { id: toastId });
         }
+    };
+
+    const handleScheduleStandard = (reportName: string) => {
+        setScheduleTarget({ type: 'Standard', name: reportName });
+        setIsScheduleModalOpen(true);
     };
 
     const StatCard = ({ title, value, subValue, icon: Icon, color }: any) => (
@@ -164,30 +207,90 @@ const ReportsPage = () => {
 
                 {/* Charts Row */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-                        <h3 className="font-bold text-slate-800 mb-6 flex items-center gap-2">
-                            <BarChart3 size={20} className="text-indigo-600" />
-                            Pipeline by Stage
+                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm min-h-[400px]">
+                        <h3 className="font-black text-slate-900 mb-6 flex items-center gap-2 uppercase tracking-wide text-xs">
+                            <BarChart3 size={16} className="text-indigo-600" />
+                            Pipeline Value by Stage
                         </h3>
-                        {/* Placeholder for real chart - we'll need to fetch this specific data */}
-                        <div className="h-64 flex items-center justify-center bg-slate-50 rounded-lg text-slate-400">
-                            Loading Chart...
-                        </div>
+                        {pipelineData.length > 0 ? (
+                            <div className="h-80 w-full mt-4">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={pipelineData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                        <XAxis
+                                            dataKey="name"
+                                            axisLine={false}
+                                            tickLine={false}
+                                            tick={{ fontSize: 10, fontWeight: 700, fill: '#64748b' }}
+                                            dy={10}
+                                        />
+                                        <YAxis
+                                            axisLine={false}
+                                            tickLine={false}
+                                            tick={{ fontSize: 10, fontWeight: 700, fill: '#64748b' }}
+                                            tickFormatter={(val) => `${getCurrencySymbol()}${val / 1000}k`}
+                                        />
+                                        <Tooltip
+                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                                            formatter={(value: any) => [formatCurrency(value), 'Value']}
+                                        />
+                                        <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                                            {pipelineData.map((entry, index) => (
+                                                <Cell key={`cell-${index}`} fill={['#6366f1', '#8b5cf6', '#ec4899', '#f43f5e', '#10b981'][index % 5]} />
+                                            ))}
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        ) : (
+                            <div className="h-64 flex flex-col items-center justify-center bg-slate-50/50 rounded-lg text-slate-400 border border-dashed border-slate-200">
+                                <TrendingUp size={32} className="mb-2 opacity-20" />
+                                <p className="text-xs font-bold uppercase tracking-widest">Pipeline Empty</p>
+                            </div>
+                        )}
                     </div>
-                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-                        <h3 className="font-bold text-slate-800 mb-6 flex items-center gap-2">
-                            <PieChart size={20} className="text-purple-600" />
-                            Activities by Type
+
+                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm min-h-[400px]">
+                        <h3 className="font-black text-slate-900 mb-6 flex items-center gap-2 uppercase tracking-wide text-xs">
+                            <PieChart size={16} className="text-purple-600" />
+                            Engagement by Activity Type
                         </h3>
-                        {/* Placeholder for real chart */}
-                        <div className="h-64 flex items-center justify-center bg-slate-50 rounded-lg text-slate-400">
-                            Loading Chart...
-                        </div>
+                        {activityTypeData.length > 0 ? (
+                            <div className="h-80 w-full mt-4">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <RePieChart>
+                                        <Pie
+                                            data={activityTypeData}
+                                            cx="50%"
+                                            cy="50%"
+                                            innerRadius={60}
+                                            outerRadius={100}
+                                            paddingAngle={5}
+                                            dataKey="value"
+                                        >
+                                            {activityTypeData.map((entry, index) => (
+                                                <Cell key={`cell-${index}`} fill={['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'][index % 5]} />
+                                            ))}
+                                        </Pie>
+                                        <Tooltip
+                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                                        />
+                                        <Legend verticalAlign="bottom" height={36} iconType="circle" />
+                                    </RePieChart>
+                                </ResponsiveContainer>
+                            </div>
+                        ) : (
+                            <div className="h-64 flex flex-col items-center justify-center bg-slate-50/50 rounded-lg text-slate-400 border border-dashed border-slate-200">
+                                <Calendar size={32} className="mb-2 opacity-20" />
+                                <p className="text-xs font-bold uppercase tracking-widest">No Recent Activity</p>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
         );
     };
+
 
     const renderStandardReports = () => {
         const standardReports = [
@@ -220,8 +323,37 @@ const ReportsPage = () => {
                                 <Download size={16} />
                                 Export CSV
                             </button>
-                            <button className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">
+                            <button
+                                onClick={() => setViewingReport(report.id)}
+                                className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700"
+                            >
                                 View
+                            </button>
+                        </div>
+
+                        <div className="flex gap-2 mt-2">
+                            <div className="relative flex-1">
+                                <button
+                                    onClick={() => setOpenExportMenu(openExportMenu === report.id ? null : report.id)}
+                                    className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50"
+                                >
+                                    <Download size={16} />
+                                    Export <ChevronDown size={14} />
+                                </button>
+                                {openExportMenu === report.id && (
+                                    <div className="absolute top-full left-0 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-10 py-1">
+                                        <button onClick={() => handleExport(report.id, 'csv')} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">CSV</button>
+                                        <button onClick={() => handleExport(report.id, 'pdf')} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">PDF</button>
+                                        <button onClick={() => handleExport(report.id, 'excel')} className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">Excel</button>
+                                    </div>
+                                )}
+                            </div>
+                            <button
+                                onClick={() => handleScheduleStandard(report.category)}
+                                className="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 text-indigo-600"
+                                title="Schedule"
+                            >
+                                <CalendarClock size={16} />
                             </button>
                         </div>
                     </div>
@@ -334,11 +466,15 @@ const ReportsPage = () => {
                     {[
                         { id: 'dashboard', label: 'Dashboard' },
                         { id: 'standard', label: 'Standard Reports' },
-                        { id: 'custom', label: 'Custom Reports' }
+                        { id: 'custom', label: 'Custom Reports' },
+                        { id: 'scheduled', label: 'Scheduled Reports' }
                     ].map(tab => (
                         <button
                             key={tab.id}
-                            onClick={() => setActiveTab(tab.id as any)}
+                            onClick={() => {
+                                setActiveTab(tab.id as any);
+                                setViewingReport(null);
+                            }}
                             className={`
                                 py-4 px-1 border-b-2 font-medium text-sm transition-colors
                                 ${activeTab === tab.id
@@ -361,9 +497,21 @@ const ReportsPage = () => {
                     </div>
                 ) : (
                     <>
-                        {activeTab === 'dashboard' && renderDashboard()}
-                        {activeTab === 'standard' && renderStandardReports()}
-                        {activeTab === 'custom' && renderCustomReports()}
+                        {viewingReport ? (
+                            <div className="animate-fade-in">
+                                {viewingReport === 'contacts' && <ContactsReportView onBack={() => setViewingReport(null)} />}
+                                {viewingReport === 'companies' && <CompaniesReportView onBack={() => setViewingReport(null)} />}
+                                {viewingReport === 'opportunities' && <OpportunitiesReportView onBack={() => setViewingReport(null)} />}
+                                {viewingReport === 'activities' && <ActivitiesReportView onBack={() => setViewingReport(null)} />}
+                            </div>
+                        ) : (
+                            <>
+                                {activeTab === 'dashboard' && renderDashboard()}
+                                {activeTab === 'standard' && renderStandardReports()}
+                                {activeTab === 'custom' && renderCustomReports()}
+                                {activeTab === 'scheduled' && <ScheduledReportsList />}
+                            </>
+                        )}
                     </>
                 )}
             </div>
@@ -374,6 +522,15 @@ const ReportsPage = () => {
                 onSaveSuccess={fetchSavedReports}
                 initialReport={selectedReport}
             />
+
+            <ScheduleReportModal
+                isOpen={isScheduleModalOpen}
+                onClose={() => setIsScheduleModalOpen(false)}
+                reportType={scheduleTarget?.type}
+                standardReportName={scheduleTarget?.name}
+                savedReportId={scheduleTarget?.id}
+            />
+            {ConfirmComponent}
         </div>
     );
 };

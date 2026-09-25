@@ -1,17 +1,8 @@
 import { Clock, ArrowRight } from 'lucide-react';
-
-interface StageChange {
-    id: number;
-    fromStage: string;
-    toStage: string;
-    changedAt: string;
-    reason?: string;
-    changedByUserId?: number;
-    daysInPreviousStage: number;
-}
+import type { StageHistory } from '../../types/opportunity';
 
 interface StageHistoryTimelineProps {
-    history: StageChange[];
+    history: StageHistory[];
     opportunityCreatedAt?: string;
 }
 
@@ -67,8 +58,8 @@ export default function StageHistoryTimeline({ history, opportunityCreatedAt }: 
             )}
 
             {/* Stage changes */}
-            {history.map((change) => (
-                <div key={change.id} className="relative flex items-start gap-4 pb-6 last:pb-0">
+            {history.map((change, index) => (
+                <div key={change.id || index} className="relative flex items-start gap-4 pb-6 last:pb-0">
                     {/* Timeline dot */}
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center z-10 ${STAGE_COLORS[change.toStage] || 'bg-slate-400'
                         }`}>
@@ -93,16 +84,10 @@ export default function StageHistoryTimeline({ history, opportunityCreatedAt }: 
                             {formatDate(change.changedAt)}
                         </p>
 
-                        {change.daysInPreviousStage > 0 && (
+                        {(change.daysInPreviousStage || 0) > 0 && (
                             <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
                                 <Clock size={12} />
-                                Spent {change.daysInPreviousStage} day{change.daysInPreviousStage !== 1 ? 's' : ''} in {change.fromStage}
-                            </p>
-                        )}
-
-                        {change.reason && (
-                            <p className="text-sm text-slate-600 mt-2 pt-2 border-t border-slate-100 italic">
-                                "{change.reason}"
+                                Spent {change.daysInPreviousStage} day{(change.daysInPreviousStage || 0) !== 1 ? 's' : ''} in {change.fromStage}
                             </p>
                         )}
                     </div>

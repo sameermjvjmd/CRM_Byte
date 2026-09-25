@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
 import { DragDropContext, type DropResult } from '@hello-pangea/dnd';
-import { Plus, Download, Search, LayoutGrid, List as ListIcon } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Download, Search, LayoutGrid, List as ListIcon, PieChart, Activity, Trophy } from 'lucide-react';
+import { formatCurrency } from '../utils/formatters';
 import StageColumn from '../components/pipeline/StageColumn';
 import AddOpportunityModal from '../components/pipeline/AddOpportunityModal';
 import CloseReasonModal from '../components/pipeline/CloseReasonModal';
 import type { Opportunity } from '../types/opportunity';
 import api from '../api/api';
 import toast from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 // Initial columns configuration
 const PIPELINE_STAGES = [
@@ -19,6 +22,8 @@ const PIPELINE_STAGES = [
 ];
 
 const PipelineBoardPage = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
+    const navigate = useNavigate();
     const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
     const [loading, setLoading] = useState(true);
     const [viewMode, setViewMode] = useState<'board' | 'list'>('board');
@@ -159,14 +164,25 @@ const PipelineBoardPage = () => {
     };
 
     const handleDelete = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this opportunity?')) return;
-        try {
-            await api.delete(`/opportunities/${id}`);
-            toast.success('Opportunity deleted');
-            fetchOpportunities();
-        } catch (error) {
-            console.error('Delete failed', error);
-            toast.error('Failed to delete opportunity');
+        const confirmed = await confirm({
+            title: 'Delete Opportunity',
+            message: 'Are you sure you want to delete this opportunity? This action cannot be undone.',
+            confirmText: 'Delete Opportunity',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await api.delete(`/opportunities/${id}`);
+                toast.success('Opportunity deleted');
+                fetchOpportunities();
+            } catch (error) {
+                console.error('Delete failed', error);
+                toast.error('Failed to delete opportunity');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -200,10 +216,32 @@ const PipelineBoardPage = () => {
                     <div>
                         <h1 className="text-2xl font-black text-slate-800 tracking-tight">Sales Pipeline</h1>
                         <p className="text-sm font-medium text-slate-500 mt-1">
-                            Total Pipeline Value: <span className="text-emerald-600 font-bold">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(getTotalPipelineValue())}</span>
+                            Total Pipeline Value: <span className="text-emerald-600 font-bold">{formatCurrency(getTotalPipelineValue())}</span>
                         </p>
                     </div>
-                    <div className="flex gap-3">
+                    <div className="flex gap-2">
+                        <button
+                            onClick={() => navigate('/opportunities/win-loss')}
+                            className="p-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 hover:text-indigo-600 transition-colors shadow-sm"
+                            title="Win/Loss Analysis"
+                        >
+                            <PieChart size={18} />
+                        </button>
+                        <button
+                            onClick={() => navigate('/opportunities/velocity')}
+                            className="p-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 hover:text-indigo-600 transition-colors shadow-sm"
+                            title="Deal Velocity"
+                        >
+                            <Activity size={18} />
+                        </button>
+                        <button
+                            onClick={() => navigate('/opportunities/leaderboard')}
+                            className="p-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 hover:text-indigo-600 transition-colors shadow-sm"
+                            title="Sales Leaderboard"
+                        >
+                            <Trophy size={18} />
+                        </button>
+                        <div className="w-px h-8 bg-slate-200 mx-1"></div>
                         <button className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 font-bold rounded-lg hover:bg-slate-50 transition-colors shadow-sm">
                             <Download size={18} />
                             <span className="text-xs uppercase tracking-wider">Export</span>
@@ -278,6 +316,7 @@ const PipelineBoardPage = () => {
                 onClose={() => setCloseModal({ isOpen: false, isWin: false, opportunityId: '', opportunityName: '' })}
                 onConfirm={handleCloseConfirm}
             />
+            {ConfirmComponent}
         </div>
     );
 };

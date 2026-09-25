@@ -16,17 +16,20 @@ namespace CRM.Api.Controllers
         private readonly ITenantService _tenantService;
         private readonly IConfiguration _configuration;
         private readonly ILogger<TenantsController> _logger;
+        private readonly TenantMigrationService _migrationService;
 
         public TenantsController(
             MasterDbContext masterContext, 
             ITenantService tenantService,
             IConfiguration configuration,
-            ILogger<TenantsController> logger)
+            ILogger<TenantsController> logger,
+            TenantMigrationService migrationService)
         {
             _masterContext = masterContext;
             _tenantService = tenantService;
             _configuration = configuration;
             _logger = logger;
+            _migrationService = migrationService;
         }
 
         /// <summary>
@@ -97,7 +100,7 @@ namespace CRM.Api.Controllers
                     });
                 }
 
-                // Create the tenant
+                // Create the tenant (registers in master DB and creates the isolated database)
                 var tenant = await _tenantService.CreateTenantAsync(new CreateTenantRequest
                 {
                     Subdomain = request.Subdomain.ToLower(),
@@ -107,8 +110,12 @@ namespace CRM.Api.Controllers
                     Plan = request.Plan ?? "Free"
                 });
 
-                // Create admin user in the new tenant's database
-                await CreateTenantAdminUserAsync(tenant.ConnectionString!, request.AdminEmail, request.AdminPassword, request.AdminName);
+                // Explicitly run migrations on the new tenant's database to ensure full schema is applied
+                var connStr = tenant.ConnectionString ?? _tenantService.BuildConnectionString(tenant.DatabaseName);
+                await _migrationService.MigrateSingleTenantAsync(tenant.Subdomain, connStr);
+
+                // Create admin user in the new tenant's (now fully migrated) database
+                await CreateTenantAdminUserAsync(connStr, request.AdminEmail, request.AdminPassword, request.AdminName);
 
                 _logger.LogInformation("New tenant registered: {Subdomain} - {Company}", tenant.Subdomain, tenant.CompanyName);
 
@@ -125,10 +132,13 @@ namespace CRM.Api.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to register tenant: {Subdomain}", request.Subdomain);
+                var errorMsg = ex.Message;
+                var inner = ex.InnerException;
+                while (inner != null) { errorMsg += " | Inner: " + inner.Message; inner = inner.InnerException; }
                 return StatusCode(500, new TenantResponse 
                 { 
                     Success = false, 
-                    Message = "Failed to create organization. Please try again." 
+                    Message = $"Failed: {errorMsg}" 
                 });
             }
         }

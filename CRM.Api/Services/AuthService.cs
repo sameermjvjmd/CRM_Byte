@@ -13,6 +13,7 @@ namespace CRM.Api.Services
         Task<bool> RevokeTokenAsync(string refreshToken);
         Task<List<string>> GetUserRolesAsync(int userId);
         Task<List<string>> GetUserPermissionsAsync(int userId);
+        Task<bool> DisableTwoFactorAsync(int userId);
     }
 
     public class AuthService : IAuthService
@@ -30,6 +31,10 @@ namespace CRM.Api.Services
 
         public async Task<LoginResponse> LoginAsync(LoginRequest request)
         {
+            // Log the connection string being used (first 50 chars for security)
+            var connString = _context.Database.GetConnectionString();
+            var dbName = connString?.Split(';').FirstOrDefault(s => s.Contains("Database="))?.Split('=').LastOrDefault() ?? "Unknown";
+            
             // Find user by email
             var user = await _context.TenantUsers
                 .Include(u => u.UserRoles)
@@ -40,6 +45,8 @@ namespace CRM.Api.Services
 
             if (user == null)
             {
+                // Log which database was checked
+                Console.WriteLine($"[AUTH] User '{request.Email}' not found in database: {dbName}");
                 return new LoginResponse { Success = false, Message = "Invalid email or password" };
             }
 
@@ -51,12 +58,25 @@ namespace CRM.Api.Services
             // Verify password
             if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
             {
+                Console.WriteLine($"[AUTH] Invalid password for user '{request.Email}' in database: {dbName}");
                 return new LoginResponse { Success = false, Message = "Invalid email or password" };
             }
 
             // Get roles and permissions
             var roles = await GetUserRolesAsync(user.Id);
             var permissions = await GetUserPermissionsAsync(user.Id);
+
+            // 2FA Check
+            if (user.TwoFactorEnabled)
+            {
+                var preAuthToken = _jwtService.GeneratePreAuthToken(user);
+                return new LoginResponse 
+                { 
+                    Success = false, 
+                    Message = "2FA Required",
+                    TwoFactorToken = preAuthToken
+                };
+            }
 
             // Generate tokens
             var accessToken = _jwtService.GenerateAccessToken(user, roles, permissions);
@@ -93,7 +113,8 @@ namespace CRM.Api.Services
                     FullName = user.FullName,
                     AvatarUrl = user.AvatarUrl,
                     Roles = roles,
-                    Permissions = permissions
+                    Permissions = permissions,
+                    TwoFactorEnabled = user.TwoFactorEnabled
                 }
             };
         }
@@ -107,6 +128,12 @@ namespace CRM.Api.Services
             if (existingUser != null)
             {
                 return new RegisterResponse { Success = false, Message = "Email is already registered" };
+            }
+
+            // Validate password strength
+            if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 8)
+            {
+                return new RegisterResponse { Success = false, Message = "Password must be at least 8 characters long" };
             }
 
             // Create new user
@@ -211,7 +238,8 @@ namespace CRM.Api.Services
                     FullName = user.FullName,
                     AvatarUrl = user.AvatarUrl,
                     Roles = roles,
-                    Permissions = permissions
+                    Permissions = permissions,
+                    TwoFactorEnabled = user.TwoFactorEnabled
                 }
             };
         }
@@ -250,6 +278,19 @@ namespace CRM.Api.Services
                 .SelectMany(ur => ur.Role.RolePermissions.Select(rp => rp.Permission.Code))
                 .Distinct()
                 .ToListAsync();
+        }
+
+        public async Task<bool> DisableTwoFactorAsync(int userId)
+        {
+            var user = await _context.TenantUsers.FindAsync(userId);
+            if (user == null) return false;
+
+            user.TwoFactorEnabled = false;
+            user.TwoFactorSecret = null;
+            user.TwoFactorRecoveryCodes = null;
+            
+            await _context.SaveChangesAsync();
+            return true;
         }
     }
 }

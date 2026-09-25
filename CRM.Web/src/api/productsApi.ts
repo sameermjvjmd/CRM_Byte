@@ -92,7 +92,7 @@ export const productsApi = {
 
     // Quick search for product picker
     search: async (query: string): Promise<ProductSearchResult[]> => {
-        const response = await api.get(`/products/search?q=${encodeURIComponent(query)}`);
+        const response = await api.get(`/products?search=${encodeURIComponent(query)}`);
         return response.data;
     },
 };

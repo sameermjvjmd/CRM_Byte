@@ -34,6 +34,9 @@ namespace CRM.Api.Models
         public int? OpportunityId { get; set; }
         public Opportunity? Opportunity { get; set; }
 
+        public int? QuoteTemplateId { get; set; }
+        public QuoteTemplate? QuoteTemplate { get; set; }
+
         // Dates
         public DateTime QuoteDate { get; set; } = DateTime.UtcNow;
         public DateTime? ExpirationDate { get; set; }
@@ -87,6 +90,11 @@ namespace CRM.Api.Models
         public string? AcceptedByName { get; set; }
         public string? AcceptedByEmail { get; set; }
         public string? DeclineReason { get; set; }
+        
+        // eSignature
+        public string? SignatureData { get; set; } // Base64 PNG
+        [StringLength(50)]
+        public string? SignerIPAddress { get; set; }
 
         // Versioning
         public int Version { get; set; } = 1;

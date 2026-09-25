@@ -1,111 +1,191 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CRM.Api.Data;
-using CRM.Api.Models;
+using NewFields = CRM.Api.Models.CustomFields;
+using System.Text.Json;
 
-namespace CRM.Api.Controllers
+namespace CRM.Api.Controllers;
+
+[Authorize]
+[ApiController]
+[Route("api/[controller]")]
+public class CustomFieldsController : ControllerBase
 {
-    [ApiController]
-    [Route("api/[controller]")]
-    public class CustomFieldsController : ControllerBase
+    private readonly ApplicationDbContext _context;
+
+    public CustomFieldsController(ApplicationDbContext context)
     {
-        private readonly ApplicationDbContext _context;
+        _context = context;
+    }
 
-        public CustomFieldsController(ApplicationDbContext context)
+    // GET: api/customfields/Contact
+    [HttpGet("{entityType}")]
+    public async Task<ActionResult<IEnumerable<NewFields.CustomField>>> GetAll(string entityType)
+    {
+        var fields = await _context.AppCustomFields
+            .Where(f => f.EntityType == entityType && f.IsActive)
+            .OrderBy(f => f.DisplayOrder)
+            .ToListAsync();
+
+        return Ok(fields);
+    }
+
+    // GET: api/customfields/field/5
+    [HttpGet("field/{id}")]
+    public async Task<ActionResult<NewFields.CustomField>> GetById(int id)
+    {
+        var field = await _context.AppCustomFields.FindAsync(id);
+
+        if (field == null)
         {
-            _context = context;
+            return NotFound();
         }
 
-        // GET: api/CustomFields/Contact
-        [HttpGet("{entityType}")]
-        public async Task<ActionResult<IEnumerable<CustomFieldDefinition>>> GetFields(string entityType)
+        return Ok(field);
+    }
+
+    // POST: api/customfields
+    [HttpPost]
+    public async Task<ActionResult<NewFields.CustomField>> Create([FromBody] NewFields.CustomField field)
+    {
+        field.CreatedAt = DateTime.UtcNow;
+
+        // Check if field already exists
+        var exists = await _context.AppCustomFields
+            .AnyAsync(f => f.EntityType == field.EntityType && f.FieldName == field.FieldName);
+
+        if (exists)
         {
-            return await _context.CustomFieldDefinitions
-                .Where(f => f.EntityType == entityType && f.IsActive)
-                .OrderBy(f => f.SortOrder)
-                .ToListAsync();
+            return BadRequest(new { title = "A field with this name already exists for this entity type." });
         }
 
-        // POST: api/CustomFields
-        [HttpPost]
-        public async Task<ActionResult<CustomFieldDefinition>> CreateField(CustomFieldDefinition field)
+        try
         {
-            field.CreatedAt = DateTime.UtcNow;
+            _context.AppCustomFields.Add(field);
+            await _context.SaveChangesAsync();
+
+            return CreatedAtAction(nameof(GetById), new { id = field.Id }, field);
+        }
+        catch (Exception ex)
+        {
+            // Log detailed error for debugging
+            Console.WriteLine($"Error creating custom field: {ex.Message}");
+            Console.WriteLine($"Inner Exception: {ex.InnerException?.Message}");
             
-            // Auto-generate FieldKey if empty
-            if (string.IsNullOrEmpty(field.FieldKey))
-            {
-                field.FieldKey = field.FieldName.ToLower().Replace(" ", "_");
-            }
+            return BadRequest(new { 
+                title = "Error creating custom field",
+                detail = ex.InnerException?.Message ?? ex.Message
+            });
+        }
+    }
 
-            _context.CustomFieldDefinitions.Add(field);
-            await _context.SaveChangesAsync();
-
-            return CreatedAtAction(nameof(GetFields), new { entityType = field.EntityType }, field);
+    // PUT: api/customfields/5
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(int id, [FromBody] NewFields.CustomField field)
+    {
+        if (id != field.Id)
+        {
+            return BadRequest();
         }
 
-        // PUT: api/CustomFields/5
-        [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateField(int id, CustomFieldDefinition field)
+        var existingField = await _context.AppCustomFields.FindAsync(id);
+        if (existingField == null)
         {
-            if (id != field.Id)
-            {
-                return BadRequest();
-            }
+            return NotFound();
+        }
 
-            var existingField = await _context.CustomFieldDefinitions.FindAsync(id);
-            if (existingField == null)
+        // Update properties
+        existingField.DisplayName = field.DisplayName;
+        existingField.IsRequired = field.IsRequired;
+        existingField.IsActive = field.IsActive;
+        existingField.Options = field.Options;
+        existingField.DisplayOrder = field.DisplayOrder;
+        existingField.SectionName = field.SectionName;
+        existingField.HelpText = field.HelpText;
+        existingField.DefaultValue = field.DefaultValue;
+        existingField.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (!await _context.AppCustomFields.AnyAsync(f => f.Id == id))
             {
                 return NotFound();
             }
-
-            // Update properties
-            existingField.FieldName = field.FieldName;
-            existingField.FieldType = field.FieldType;
-            existingField.OptionsJson = field.OptionsJson;
-            existingField.IsRequired = field.IsRequired;
-            existingField.SortOrder = field.SortOrder;
-            existingField.IsActive = field.IsActive;
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!FieldExists(id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
-
-            return NoContent();
+            throw;
         }
 
-        // DELETE: api/CustomFields/5
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteField(int id)
+        return NoContent();
+    }
+
+    // DELETE: api/customfields/5
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var field = await _context.AppCustomFields.FindAsync(id);
+
+        if (field == null)
         {
-            var field = await _context.CustomFieldDefinitions.FindAsync(id);
-            if (field == null)
-            {
-                return NotFound();
-            }
-
-            // Soft delete
-            field.IsActive = false;
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            return NotFound();
         }
 
-        private bool FieldExists(int id)
+        // Delete all associated values first
+        var values = await _context.AppCustomFieldValues
+            .Where(v => v.CustomFieldId == id)
+            .ToListAsync();
+
+        _context.AppCustomFieldValues.RemoveRange(values);
+        _context.AppCustomFields.Remove(field);
+        await _context.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    // GET: api/customfields/Contact/123/values
+    [HttpGet("{entityType}/{entityId}/values")]
+    public async Task<ActionResult<IEnumerable<NewFields.CustomFieldValue>>> GetEntityValues(string entityType, int entityId)
+    {
+        var values = await _context.AppCustomFieldValues
+            .Include(v => v.CustomField)
+            .Where(v => v.EntityType == entityType && v.EntityId == entityId)
+            .ToListAsync();
+
+        return Ok(values);
+    }
+
+    // POST: api/customfields/Contact/123/values
+    [HttpPost("{entityType}/{entityId}/values")]
+    public async Task<IActionResult> SaveEntityValues(string entityType, int entityId, [FromBody] Dictionary<int, string> values)
+    {
+        // Delete existing values for this entity
+        var existingValues = await _context.AppCustomFieldValues
+            .Where(v => v.EntityType == entityType && v.EntityId == entityId)
+            .ToListAsync();
+
+        _context.AppCustomFieldValues.RemoveRange(existingValues);
+
+        // Add new values
+        foreach (var kvp in values)
         {
-            return _context.CustomFieldDefinitions.Any(e => e.Id == id);
+            var fieldValue = new NewFields.CustomFieldValue
+            {
+                CustomFieldId = kvp.Key,
+                EntityType = entityType,
+                EntityId = entityId,
+                Value = kvp.Value,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            _context.AppCustomFieldValues.Add(fieldValue);
         }
+
+        await _context.SaveChangesAsync();
+
+        return NoContent();
     }
 }

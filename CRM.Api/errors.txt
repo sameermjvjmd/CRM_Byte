@@ -1,0 +1,7 @@
+D:\Project(s)\CRM_ACT\CRM.Api\Controllers\InventoryController.cs(117,87): error CS1503: Argument 2: cannot convert from 'int?' to 'int' [D:\Project(s)\CRM_ACT\CRM.Api\CRM.Api.csproj]
+
+Build FAILED.
+    3 Warning(s)
+    1 Error(s)
+
+Time Elapsed 00:00:15.20

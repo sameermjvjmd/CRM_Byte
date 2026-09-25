@@ -1,0 +1,83 @@
+[STEP] Logging in...
+[SUCCESS] Login Successful (No 2FA)
+
+[STEP] --- Verifying Contact ---
+[STEP] Creating Custom Field for Contact...
+[SUCCESS] Created Custom Field 'VerifyContactField_1769699325' (ID: 21)
+[STEP] Creating Contact with Custom Value...
+Payload: {
+  "firstName": "Verify",
+  "lastName": "User",
+  "email": "verify1769699325@test.com",
+  "customValues": [
+    {
+      "customFieldId": 21,
+      "value": "Test Value Contact 123"
+    }
+  ]
+}
+[SUCCESS] Created Contact (ID: 33)
+[STEP] Verifying Custom Value retrieval...
+[SUCCESS] Custom Value 'Test Value Contact 123' verified in Contact details.
+[STEP] Updating Custom Value...
+[SUCCESS] Contact Updated.
+[STEP] Verifying Updated Custom Value...
+[SUCCESS] Updated Custom Value 'Updated Value Contact 456' verified.
+[STEP] Cleaning up Contact...
+[SUCCESS] Contact Deleted.
+[STEP] Cleaning up Custom Field...
+[SUCCESS] Custom Field Deleted.
+
+[STEP] --- Verifying Company ---
+[STEP] Creating Custom Field for Company...
+[SUCCESS] Created Custom Field 'VerifyCompanyField_1769699326' (ID: 22)
+[STEP] Creating Company with Custom Value...
+Payload: {
+  "name": "Verify Corp 1769699326",
+  "industry": "Testing",
+  "customValues": [
+    {
+      "customFieldId": 22,
+      "value": "Test Value Company 123"
+    }
+  ]
+}
+[SUCCESS] Created Company (ID: 11)
+[STEP] Verifying Custom Value retrieval...
+[SUCCESS] Custom Value 'Test Value Company 123' verified in Company details.
+[STEP] Updating Custom Value...
+[SUCCESS] Company Updated.
+[STEP] Verifying Updated Custom Value...
+[SUCCESS] Updated Custom Value 'Updated Value Company 456' verified.
+[STEP] Cleaning up Company...
+[SUCCESS] Company Deleted.
+[STEP] Cleaning up Custom Field...
+[SUCCESS] Custom Field Deleted.
+
+[STEP] --- Verifying Opportunity ---
+[STEP] Creating Custom Field for Opportunity...
+[SUCCESS] Created Custom Field 'VerifyOpportunityField_1769699326' (ID: 23)
+[STEP] Creating Opportunity with Custom Value...
+Payload: {
+  "name": "Verify Deal 1769699326",
+  "stage": "New",
+  "amount": 1000,
+  "probability": 10,
+  "customValues": [
+    {
+      "customFieldId": 23,
+      "value": "Test Value Opportunity 123"
+    }
+  ]
+}
+[SUCCESS] Created Opportunity (ID: 13)
+[STEP] Verifying Custom Value retrieval...
+[SUCCESS] Custom Value 'Test Value Opportunity 123' verified in Opportunity details.
+[STEP] Updating Custom Value...
+[SUCCESS] Opportunity Updated.
+[STEP] Verifying Updated Custom Value...
+[SUCCESS] Updated Custom Value 'Updated Value Opportunity 456' verified.
+[STEP] Cleaning up Opportunity...
+[SUCCESS] Opportunity Deleted.
+[STEP] Cleaning up Custom Field...
+[SUCCESS] Custom Field Deleted.

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Draggable } from '@hello-pangea/dnd';
 import { Clock, DollarSign, AlertCircle, Calendar, Tag, MoreHorizontal, Copy, Share2, Trash2 } from 'lucide-react';
 import type { Opportunity } from '../../types/opportunity';
+import { formatCurrency } from '../../utils/formatters';
 import toast from 'react-hot-toast';
 
 import { useNavigate } from 'react-router-dom';
@@ -138,8 +139,9 @@ const OpportunityCard = ({ opportunity, index, onClone, onDelete }: OpportunityC
                     </div>
 
                     <div className="flex justify-between items-center mb-2">
-                        <div className={`text-[10px] font-black px-2 py-0.5 rounded border ${getProbabilityColor(opportunity.probability)}`}>
-                            {opportunity.probability}%
+                        <div className={`text-[10px] font-black px-2 py-0.5 rounded-full border flex items-center gap-1 ${getProbabilityColor(opportunity.probability)}`}>
+                            <span>🤖 AI Win:</span>
+                            <span>{opportunity.probability}%</span>
                         </div>
                     </div>
 
@@ -148,7 +150,7 @@ const OpportunityCard = ({ opportunity, index, onClone, onDelete }: OpportunityC
                             <DollarSign size={12} />
                         </div>
                         <span className="text-slate-900 font-extrabold text-sm">
-                            {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(opportunity.amount)}
+                            {formatCurrency(opportunity.amount)}
                         </span>
                     </div>
 

@@ -9,6 +9,7 @@ namespace CRM.Api.DTOs.Email
         public string Subject { get; set; } = string.Empty;
         public string Body { get; set; } = string.Empty;
         public string Category { get; set; } = "General";
+        public string? DesignJson { get; set; }
         public bool IsActive { get; set; }
         public int CreatedBy { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -30,6 +31,8 @@ namespace CRM.Api.DTOs.Email
 
         [StringLength(50)]
         public string Category { get; set; } = "General";
+
+        public string? DesignJson { get; set; }
     }
 
     public class UpdateEmailTemplateDto : CreateEmailTemplateDto
@@ -167,5 +170,29 @@ namespace CRM.Api.DTOs.Email
         public double ClickRate { get; set; }
         public int ReadReceiptsReceived { get; set; }
         public int WithAttachments { get; set; }
+    }
+
+    // =============================================
+    // Email History DTO (Unified)
+    // =============================================
+    public class EmailHistoryDto
+    {
+        public int Id { get; set; }
+        public string Source { get; set; } = "CRM"; // "CRM" or "O365"
+        public string Direction { get; set; } = "Outbound"; // "Inbound" or "Outbound"
+        public string From { get; set; } = string.Empty;
+        public string To { get; set; } = string.Empty;
+        public string Subject { get; set; } = string.Empty;
+        public string BodyPreview { get; set; } = string.Empty;
+        public DateTime SentAt { get; set; }
+        public string Status { get; set; } = "Sent";
+        public bool HasAttachments { get; set; }
+        public int? ContactId { get; set; }
+        
+        // Extra for CRM emails
+        public int? TemplateId { get; set; }
+        public string? TemplateName { get; set; }
+        public int OpenCount { get; set; }
+        public int ClickCount { get; set; }
     }
 }

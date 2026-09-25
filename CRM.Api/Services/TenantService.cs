@@ -30,6 +30,10 @@ namespace CRM.Api.Services
 
         public async Task<TenantInfo?> GetTenantBySubdomainAsync(string subdomain)
         {
+            try {
+                Console.WriteLine($"[DEBUG] MasterDbContext Connection: {_masterContext.Database.GetDbConnection().ConnectionString}");
+            } catch {}
+
             return await _masterContext.Tenants
                 .AsNoTracking()
                 .FirstOrDefaultAsync(t => t.Subdomain.ToLower() == subdomain.ToLower() && t.Status != "Cancelled");

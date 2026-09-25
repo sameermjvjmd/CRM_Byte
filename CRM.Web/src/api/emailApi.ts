@@ -6,6 +6,7 @@ export interface EmailTemplate {
     subject: string;
     body: string;
     category: string;
+    designJson?: string;
     isActive: boolean;
     createdAt: string;
     updatedAt?: string;
@@ -16,6 +17,7 @@ export interface CreateEmailTemplateDto {
     subject: string;
     body: string;
     category: string;
+    designJson?: string;
 }
 
 export interface UpdateEmailTemplateDto extends CreateEmailTemplateDto {
@@ -32,6 +34,7 @@ export interface SendEmailRequest {
     placeholders?: Record<string, string>;
     contactId?: number;
     attachmentIds?: number[];
+    scheduledFor?: string; // ISO Date String
 }
 
 export interface SentEmail {
@@ -166,5 +169,29 @@ export const emailApi = {
 
     deleteSignature: async (id: number): Promise<void> => {
         await api.delete(`/EmailSignatures/${id}`);
+    },
+
+    // Unified History
+    getEmailHistory: async (contactId?: number): Promise<EmailHistoryItem[]> => {
+        const response = await api.get('/Emails/history', { params: { contactId } });
+        return response.data;
     }
 };
+
+export interface EmailHistoryItem {
+    id: number;
+    source: 'CRM' | 'O365';
+    direction: 'Inbound' | 'Outbound';
+    from: string;
+    to: string;
+    subject: string;
+    bodyPreview: string;
+    sentAt: string;
+    status: string;
+    hasAttachments: boolean;
+    contactId?: number;
+    templateId?: number;
+    templateName?: string;
+    openCount: number;
+    clickCount: number;
+}

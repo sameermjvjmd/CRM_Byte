@@ -1,18 +1,24 @@
-﻿import { useState, useEffect } from 'react';
-import { X, Mail, Building2, Users, Bell, Clock, Search, Repeat, UserCircle, Plus, Calendar as CalendarIcon } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { X, Mail, Phone, Building2, Users, Calendar, Briefcase, Plus, Search, Tag, DollarSign, Camera, UserCircle, Bell, Clock, Repeat, Calendar as CalendarIcon, Loader2 } from 'lucide-react';
+import { getCurrencySymbol } from '../utils/formatters';
+import { ImageCropperModal } from './common/ImageCropperModal';
 import api from '../api/api';
+import { customFieldsApi } from '../api/customFieldsApi';
 import { advancedSearchApi, type SavedSearch } from '../api/advancedSearchApi';
+import { CustomFieldRenderer, type CustomFieldValue, type CustomFieldDefinition } from './common/CustomFieldRenderer';
 
 interface CreateModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSuccess: () => void;
+    title?: string;
     initialType?: 'Contact' | 'Company' | 'Opportunity' | 'Activity' | 'Group' | 'Note' | 'Product';
+    hideTabs?: boolean;
     initialContactId?: number;
     templateData?: any; // Template data to pre-fill form
 }
 
-const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', initialContactId, templateData }: CreateModalProps) => {
+const CreateModal = ({ isOpen, onClose, onSuccess, title, initialType = 'Contact', hideTabs = false, initialContactId, templateData }: CreateModalProps) => {
     const [type, setType] = useState<'Contact' | 'Company' | 'Opportunity' | 'Activity' | 'Group' | 'Note' | 'Product'>(initialType);
     const [loading, setLoading] = useState(false);
     const [customFields, setCustomFields] = useState<any[]>([]);
@@ -24,10 +30,15 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
     const [attendeeResults, setAttendeeResults] = useState<any[]>([]);
     const [selectedAttendees, setSelectedAttendees] = useState<any[]>([]);
     const [products, setProducts] = useState<any[]>([]);
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+    const [isCropperOpen, setIsCropperOpen] = useState(false);
+    const [tempImageSrc, setTempImageSrc] = useState<string | null>(null);
 
     const [formData, setFormData] = useState<any>({
         // Contact
-        firstName: '', lastName: '', email: '', phone: '', jobTitle: '',
+        salutation: '', firstName: '', lastName: '', email: '', phone: '', mobilePhone: '', fax: '', phoneExtension: '',
+        jobTitle: '', department: '', status: 'Active', referredBy: '',
         address1: '', city: '', state: '', zip: '', country: '',
         // Company/Group
         name: '', industry: '', website: '', description: '', isDynamic: false, savedSearchId: '',
@@ -67,8 +78,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
 
     useEffect(() => {
         if (isOpen && ['Contact', 'Company', 'Opportunity'].includes(type) && type !== 'Group') {
-            api.get(`/customfields/${type}`).then(res => setCustomFields(res.data)).catch(() => setCustomFields([]));
-            setCustomFields([]);
+            customFieldsApi.getAll(type).then(data => setCustomFields(data)).catch(() => setCustomFields([]));
         }
 
         if (isOpen && type === 'Group') {
@@ -82,18 +92,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
         setCustomValues([]);
     }, [type, isOpen]);
 
-    const handleCustomChange = (defId: number, val: string) => {
-        setCustomValues(prev => {
-            const existing = prev.find(v => v.customFieldDefinitionId === defId);
-            if (existing) {
-                return prev.map(v => v.customFieldDefinitionId === defId ? { ...v, value: val } : v);
-            } else {
-                return [...prev, { customFieldDefinitionId: defId, value: val }];
-            }
-        });
-    };
 
-    const getCustomValue = (defId: number) => customValues.find(v => v.customFieldDefinitionId === defId)?.value || '';
 
     if (!isOpen) return null;
 
@@ -108,16 +107,24 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                 case 'Contact':
                     endpoint = '/contacts';
                     payload = {
+                        salutation: formData.salutation || null,
                         firstName: formData.firstName,
                         lastName: formData.lastName,
                         email: formData.email,
                         phone: formData.phone || null,
+                        mobilePhone: formData.mobilePhone || null,
+                        fax: formData.fax || null,
+                        phoneExtension: formData.phoneExtension || null,
                         jobTitle: formData.jobTitle || null,
+                        department: formData.department || null,
+                        status: formData.status || 'Active',
+                        referredBy: formData.referredBy || null,
                         address1: formData.address1 || null,
                         city: formData.city || null,
                         state: formData.state || null,
                         zip: formData.zip || null,
-                        country: formData.country || null
+                        country: formData.country || null,
+                        customValues: customValues
                     };
                     break;
                 case 'Company':
@@ -126,7 +133,8 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                         name: formData.name,
                         industry: formData.industry,
                         website: formData.website,
-                        description: formData.description
+                        description: formData.description,
+                        customValues: customValues
                     };
                     break;
                 case 'Group':
@@ -156,7 +164,8 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                         stage: formData.stage,
                         probability: Number(formData.probability), // Ensure number
                         expectedCloseDate: formData.expectedCloseDate,
-                        contactId: formData.contactId ? Number(formData.contactId) : null
+                        contactId: formData.contactId ? Number(formData.contactId) : null,
+                        customValues: customValues
                     };
                     break;
                 case 'Activity':
@@ -218,13 +227,35 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
 
             // Attach custom values if any
             if (customValues.length > 0) {
-                payload.customValues = customValues;
+                const validValues = customValues.filter((cv: any) => cv.customFieldId && !isNaN(Number(cv.customFieldId)));
+                if (validValues.length > 0) {
+                    // Try PascalCase for Collection and Items (Strict Binding Check)
+                    payload['CustomValues'] = validValues.map((cv: any) => ({
+                        CustomFieldId: Number(cv.customFieldId),
+                        EntityId: 0,
+                        EntityType: 'Contact',
+                        Value: String(cv.value)
+                    }));
+                }
             }
 
-            await api.post(endpoint, payload);
+            const res = await api.post(endpoint, payload);
+            const newRecord = res.data;
+
+            // Upload photo if it's a contact and file is selected
+            if (type === 'Contact' && selectedFile && newRecord.id) {
+                const photoData = new FormData();
+                photoData.append('file', selectedFile);
+                await api.post(`/contacts/${newRecord.id}/photo`, photoData, {
+                    headers: { 'Content-Type': 'multipart/form-data' }
+                });
+            }
+
             onSuccess();
             onClose();
             // Reset form
+            setSelectedFile(null);
+            setPhotoPreview(null);
             setFormData({
                 firstName: '', lastName: '', email: '', phone: '', jobTitle: '',
                 address1: '', city: '', state: '', zip: '', country: '',
@@ -238,15 +269,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
         } catch (error: any) {
             console.error('Error creating:', error);
             const data = error.response?.data;
-            let details = '';
-
-            if (data?.errors) {
-                details = '\nDetails:\n' + Object.entries(data.errors)
-                    .map(([key, val]) => `${key}: ${(val as any[]).join(', ')}`)
-                    .join('\n');
-            }
-
-            const msg = (data?.title || data?.message || error.message) + details;
+            const msg = data?.title || data?.message || error.message || 'Unknown error';
             alert(`Failed to create record: ${msg}`);
         } finally {
             setLoading(false);
@@ -268,7 +291,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                 {/* Header */}
                 <div className="px-8 py-5 border-b border-slate-100 flex justify-between items-center bg-white shrink-0">
                     <div>
-                        <h2 className="text-xl font-bold text-slate-900">Create New {type}</h2>
+                        <h2 className="text-xl font-bold text-slate-900">{title || `Create New ${type}`}</h2>
                         <p className="text-xs text-slate-500 mt-1">Enter the details below to create a new record.</p>
                     </div>
                     <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-600 transition-colors">
@@ -279,33 +302,92 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                 <div className="flex-1 overflow-y-auto custom-scrollbar">
                     <div className="p-8">
                         {/* Tabs */}
-                        <div className="flex justify-center mb-8">
-                            <div className="flex bg-slate-100/80 p-1.5 rounded-xl overflow-x-auto w-full md:w-auto">
-                                {(['Contact', 'Company', 'Group', 'Opportunity', 'Activity', 'Note'] as const).map((t) => (
-                                    <button
-                                        key={t}
-                                        onClick={() => setType(t)}
-                                        className={`px-4 py-2 text-xs font-bold rounded-lg transition-all whitespace-nowrap min-w-[80px] ${type === t ? 'bg-white text-indigo-600 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}`}
-                                    >
-                                        {t}
-                                    </button>
-                                ))}
+                        {!hideTabs && (
+                            <div className="flex justify-center mb-8">
+                                <div className="flex bg-slate-100/80 p-1.5 rounded-xl overflow-x-auto w-full md:w-auto">
+                                    {(['Contact', 'Company', 'Group', 'Opportunity', 'Activity', 'Note'] as const).map((t) => (
+                                        <button
+                                            key={t}
+                                            onClick={() => setType(t)}
+                                            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all whitespace-nowrap min-w-[80px] ${type === t ? 'bg-white text-indigo-600 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}`}
+                                        >
+                                            {t}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                        )}
+
 
                         <form onSubmit={handleSubmit} className="space-y-6">
                             {type === 'Contact' && (
                                 <>
-                                    <div className="grid grid-cols-2 gap-5">
-                                        <div>
+                                    <div className="flex justify-center mb-6">
+                                        <div className="relative group">
+                                            <div className="w-24 h-24 rounded-2xl bg-slate-100 flex items-center justify-center overflow-hidden border-2 border-slate-200 shadow-inner">
+                                                {photoPreview ? (
+                                                    <img src={photoPreview} className="w-full h-full object-cover" alt="Preview" />
+                                                ) : (
+                                                    <UserCircle className="text-slate-300" size={48} />
+                                                )}
+                                            </div>
+                                            <label className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer rounded-2xl">
+                                                <div className="text-white text-[10px] font-black uppercase tracking-tighter flex flex-col items-center">
+                                                    <Plus size={20} />
+                                                    <span>Photo</span>
+                                                </div>
+                                                <input
+                                                    type="file"
+                                                    className="hidden"
+                                                    accept="image/*"
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0];
+                                                        if (file) {
+                                                            const reader = new FileReader();
+                                                            reader.onload = () => {
+                                                                setTempImageSrc(reader.result as string);
+                                                                setIsCropperOpen(true);
+                                                            };
+                                                            reader.readAsDataURL(file);
+                                                        }
+                                                    }}
+                                                />
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-12 gap-5">
+                                        <div className="col-span-3">
+                                            <label className={labelStyle}>Salutation</label>
+                                            <select name="salutation" value={formData.salutation} onChange={handleChange} className={selectStyle}>
+                                                <option value="">-</option>
+                                                <option value="Mr.">Mr.</option>
+                                                <option value="Ms.">Ms.</option>
+                                                <option value="Mrs.">Mrs.</option>
+                                                <option value="Dr.">Dr.</option>
+                                                <option value="Prof.">Prof.</option>
+                                            </select>
+                                        </div>
+                                        <div className="col-span-4">
                                             <label className={labelStyle}>First Name</label>
                                             <input required name="firstName" value={formData.firstName} onChange={handleChange} className={inputStyle} placeholder="John" />
                                         </div>
-                                        <div>
+                                        <div className="col-span-5">
                                             <label className={labelStyle}>Last Name</label>
                                             <input required name="lastName" value={formData.lastName} onChange={handleChange} className={inputStyle} placeholder="Doe" />
                                         </div>
                                     </div>
+
+                                    <div className="grid grid-cols-2 gap-5">
+                                        <div>
+                                            <label className={labelStyle}>Job Title</label>
+                                            <input name="jobTitle" value={formData.jobTitle} onChange={handleChange} className={inputStyle} placeholder="e.g. Sales Manager" />
+                                        </div>
+                                        <div>
+                                            <label className={labelStyle}>Department</label>
+                                            <input name="department" value={formData.department} onChange={handleChange} className={inputStyle} placeholder="e.g. Marketing" />
+                                        </div>
+                                    </div>
+
                                     <div>
                                         <label className={labelStyle}>Email Address</label>
                                         <div className="relative">
@@ -313,15 +395,41 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                                             <input required type="email" name="email" value={formData.email} onChange={handleChange} className={`${inputStyle} pl-10`} placeholder="john.doe@example.com" />
                                         </div>
                                     </div>
+
+                                    <div className="grid grid-cols-12 gap-3">
+                                        <div className="col-span-5">
+                                            <label className={labelStyle}>Phone</label>
+                                            <input name="phone" value={formData.phone} onChange={handleChange} className={inputStyle} placeholder="Office" />
+                                        </div>
+                                        <div className="col-span-2">
+                                            <label className={labelStyle}>Ext</label>
+                                            <input name="phoneExtension" value={formData.phoneExtension} onChange={handleChange} className={inputStyle} placeholder="123" />
+                                        </div>
+                                        <div className="col-span-5">
+                                            <label className={labelStyle}>Mobile</label>
+                                            <input name="mobilePhone" value={formData.mobilePhone} onChange={handleChange} className={inputStyle} placeholder="Cell" />
+                                        </div>
+                                    </div>
+
                                     <div className="grid grid-cols-2 gap-5">
                                         <div>
-                                            <label className={labelStyle}>Job Title</label>
-                                            <input name="jobTitle" value={formData.jobTitle} onChange={handleChange} className={inputStyle} placeholder="e.g. Sales Manager" />
+                                            <label className={labelStyle}>Fax</label>
+                                            <input name="fax" value={formData.fax} onChange={handleChange} className={inputStyle} placeholder="Fax Number" />
                                         </div>
                                         <div>
-                                            <label className={labelStyle}>Phone</label>
-                                            <input name="phone" value={formData.phone} onChange={handleChange} className={inputStyle} placeholder="+1 (555) 000-0000" />
+                                            <label className={labelStyle}>Status</label>
+                                            <select name="status" value={formData.status} onChange={handleChange} className={selectStyle}>
+                                                <option value="Active">Active</option>
+                                                <option value="Inactive">Inactive</option>
+                                                <option value="Prospect">Prospect</option>
+                                                <option value="Customer">Customer</option>
+                                                <option value="Vendor">Vendor</option>
+                                            </select>
                                         </div>
+                                    </div>
+                                    <div>
+                                        <label className={labelStyle}>Referred By</label>
+                                        <input name="referredBy" value={formData.referredBy} onChange={handleChange} className={inputStyle} placeholder="Name of referrer" />
                                     </div>
                                     <div>
                                         <label className={labelStyle}>Address</label>
@@ -332,6 +440,18 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                                             <input name="zip" value={formData.zip} onChange={handleChange} className={inputStyle} placeholder="Zip" />
                                         </div>
                                     </div>
+
+                                    {/* Custom Fields */}
+                                    {customFields.length > 0 && (
+                                        <div className="pt-4 border-t border-slate-100">
+                                            <h3 className="text-xs font-bold uppercase text-slate-500 tracking-wider mb-3">Additional Details</h3>
+                                            <CustomFieldRenderer
+                                                fields={customFields}
+                                                values={customValues}
+                                                onChange={setCustomValues}
+                                            />
+                                        </div>
+                                    )}
                                 </>
                             )}
 
@@ -402,6 +522,18 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                                             )}
                                         </div>
                                     )}
+
+                                    {/* Custom Fields for Company */}
+                                    {type === 'Company' && customFields.length > 0 && (
+                                        <div className="pt-4 border-t border-slate-100">
+                                            <h3 className="text-xs font-bold uppercase text-slate-500 tracking-wider mb-3">Additional Details</h3>
+                                            <CustomFieldRenderer
+                                                fields={customFields}
+                                                values={customValues}
+                                                onChange={setCustomValues}
+                                            />
+                                        </div>
+                                    )}
                                 </>
                             )}
 
@@ -456,7 +588,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                                                             key={c.id}
                                                             className="px-4 py-2 hover:bg-slate-50 cursor-pointer text-sm font-bold text-slate-700 flex justify-between items-center"
                                                             onClick={() => {
-                                                                setFormData(prev => ({ ...prev, contactId: c.id }));
+                                                                setFormData((prev: any) => ({ ...prev, contactId: c.id }));
                                                                 setSearchTerm(`${c.firstName} ${c.lastName}`);
                                                                 setSearchResults([]);
                                                             }}
@@ -469,6 +601,18 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                                             )}
                                         </div>
                                     </div>
+
+                                    {/* Custom Fields */}
+                                    {customFields.length > 0 && (
+                                        <div className="pt-4 border-t border-slate-100">
+                                            <h3 className="text-xs font-bold uppercase text-slate-500 tracking-wider mb-3">Additional Details</h3>
+                                            <CustomFieldRenderer
+                                                fields={customFields}
+                                                values={customValues}
+                                                onChange={setCustomValues}
+                                            />
+                                        </div>
+                                    )}
                                 </>
                             )}
 
@@ -540,7 +684,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                                                                 key={c.id}
                                                                 className="px-4 py-2 hover:bg-slate-50 cursor-pointer text-sm font-bold text-slate-700"
                                                                 onClick={() => {
-                                                                    setFormData(prev => ({ ...prev, contactId: c.id }));
+                                                                    setFormData((prev: any) => ({ ...prev, contactId: c.id }));
                                                                     setSearchTerm(`${c.firstName} ${c.lastName}`);
                                                                     setSearchResults([]);
                                                                 }}
@@ -828,7 +972,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                                                 onChange={(e) => {
                                                     const prod = products.find(p => p.id === Number(e.target.value));
                                                     if (prod) {
-                                                        setFormData(prev => ({
+                                                        setFormData((prev: any) => ({
                                                             ...prev,
                                                             productName: prod.name,
                                                             productCode: prod.sku || prev.productCode,
@@ -857,7 +1001,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                                             <input type="number" required min="1" name="quantity" value={formData.quantity} onChange={handleChange} className={inputStyle} />
                                         </div>
                                         <div>
-                                            <label className={labelStyle}>Unit Price ({formData.currency || '$'}) *</label>
+                                            <label className={labelStyle}>Unit Price ({formData.currency || getCurrencySymbol()}) *</label>
                                             <input type="number" required min="0" step="0.01" name="unitPrice" value={formData.unitPrice} onChange={handleChange} className={inputStyle} />
                                         </div>
                                         <div className="grid grid-cols-2 gap-2">
@@ -869,7 +1013,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                                                 <label className={labelStyle}>Type</label>
                                                 <select name="discountType" value={formData.discountType} onChange={handleChange} className={inputStyle}>
                                                     <option value="Percentage">%</option>
-                                                    <option value="Fixed">$</option>
+                                                    <option value="Fixed">{getCurrencySymbol()}</option>
                                                 </select>
                                             </div>
                                         </div>
@@ -881,50 +1025,7 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                                 </>
                             )}
 
-                            {/* Custom Fields Section */}
-                            {customFields.length > 0 && (
-                                <div className="mt-6 pt-6 border-t border-slate-100">
-                                    <h4 className="text-xs font-black uppercase text-slate-400 tracking-widest mb-4">Custom Fields</h4>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        {customFields.map(def => (
-                                            <div key={def.id} className="space-y-1">
-                                                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                                                    {def.fieldName} {def.isRequired && <span className="text-red-500">*</span>}
-                                                </label>
-                                                {def.fieldType === 'Bool' ? (
-                                                    <div className="flex items-center gap-2 mt-2">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={getCustomValue(def.id) === 'true'}
-                                                            onChange={e => handleCustomChange(def.id, e.target.checked ? 'true' : 'false')}
-                                                            className="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500"
-                                                        />
-                                                        <span className="text-sm">Yes</span>
-                                                    </div>
-                                                ) : (def.fieldType === 'Select' || def.fieldType === 'MultiSelect') ? (
-                                                    <select
-                                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-100"
-                                                        value={getCustomValue(def.id)}
-                                                        onChange={e => handleCustomChange(def.id, e.target.value)}
-                                                    >
-                                                        <option value="">Select...</option>
-                                                        {def.optionsJson && JSON.parse(def.optionsJson).map((opt: string) => (
-                                                            <option key={opt} value={opt}>{opt}</option>
-                                                        ))}
-                                                    </select>
-                                                ) : (
-                                                    <input
-                                                        type={def.fieldType === 'Number' || def.fieldType === 'Currency' ? 'number' : def.fieldType === 'Date' ? 'date' : 'text'}
-                                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-100 placeholder:text-slate-300"
-                                                        value={getCustomValue(def.id)}
-                                                        onChange={e => handleCustomChange(def.id, e.target.value)}
-                                                    />
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
+
 
                             <div className="pt-8 flex gap-3">
                                 <button
@@ -946,6 +1047,15 @@ const CreateModal = ({ isOpen, onClose, onSuccess, initialType = 'Contact', init
                     </div>
                 </div>
             </div>
+            <ImageCropperModal
+                isOpen={isCropperOpen}
+                onClose={() => setIsCropperOpen(false)}
+                imageSrc={tempImageSrc || ''}
+                onCrop={(file) => {
+                    setSelectedFile(file);
+                    setPhotoPreview(URL.createObjectURL(file));
+                }}
+            />
         </div>
     );
 };

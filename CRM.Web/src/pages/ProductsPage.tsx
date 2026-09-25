@@ -2,8 +2,11 @@ import { useState, useEffect } from 'react';
 import { productsApi, type Product } from '../api/productsApi';
 import { Package, Plus, Search, MoreVertical, DollarSign, Tag, ToggleLeft, ToggleRight, Edit2, Trash2, X, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
+import { getPreferredCurrency } from '../utils/formatters';
 
 const ProductsPage = () => {
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -84,13 +87,24 @@ const ProductsPage = () => {
     };
 
     const handleDelete = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this product?')) return;
-        try {
-            await productsApi.delete(id);
-            setProducts(prev => prev.filter(p => p.id !== id));
-            toast.success('Product deleted');
-        } catch (error) {
-            toast.error('Failed to delete product');
+        const confirmed = await confirm({
+            title: 'Delete Product',
+            message: 'Are you sure you want to delete this product? This action cannot be undone.',
+            confirmText: 'Delete Product',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                await productsApi.delete(id);
+                setProducts(prev => prev.filter(p => p.id !== id));
+                toast.success('Product deleted');
+            } catch (error) {
+                toast.error('Failed to delete product');
+            } finally {
+                close();
+            }
         }
     };
 
@@ -103,7 +117,7 @@ const ProductsPage = () => {
             description: '',
             price: 0,
             cost: 0,
-            currency: 'USD',
+            currency: getPreferredCurrency(),
             isTaxable: true,
             taxRate: 18,
             billingFrequency: 'One-time',
@@ -193,8 +207,8 @@ const ProductsPage = () => {
                 <button
                     onClick={() => setShowActiveOnly(!showActiveOnly)}
                     className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all border ${showActiveOnly
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                         }`}
                 >
                     {showActiveOnly ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
@@ -230,8 +244,8 @@ const ProductsPage = () => {
                             {/* Status Badge */}
                             <div className="absolute top-3 right-3">
                                 <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest ${product.isActive
-                                        ? 'bg-emerald-50 text-emerald-700'
-                                        : 'bg-slate-100 text-slate-500'
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'bg-slate-100 text-slate-500'
                                     }`}>
                                     {product.isActive ? 'Active' : 'Inactive'}
                                 </span>
@@ -555,6 +569,7 @@ const ProductsPage = () => {
                     </div>
                 </div>
             )}
+            {ConfirmComponent}
         </div>
     );
 };

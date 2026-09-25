@@ -1,0 +1,7 @@
+20260204124807_InitialCreate                                                                                                                          
+20260204170740_O365_Integration                                                                                                                       
+20260205145612_AddO365SyncTables                                                                                                                      
+20260205192416_AddSyncDirectionToCalendarMapping                                                                                                      
+20260205202722_AddSyncedEmailsTable                                                                                                                   
+20260206020958_AddSyncedEmailsTableV2                                                                                                                 
+20260220073524_AddQuoteESignatureFields                                                                                                               

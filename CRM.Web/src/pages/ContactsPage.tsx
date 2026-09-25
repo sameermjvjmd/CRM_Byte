@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/api';
 import type { Contact } from '../types/contact';
-import { MoreVertical, Mail, Building2, Filter, ChevronRight, Search, Plus, LayoutList, Columns, X } from 'lucide-react';
+import { MoreVertical, Mail, Building2, Filter, ChevronRight, Search, Plus, LayoutList, LayoutGrid, Columns, X, Phone, Upload } from 'lucide-react';
 import ContactDetailView from '../components/views/ContactDetailView';
 import CreateModal from '../components/CreateModal';
+import ImportWizard from '../components/common/ImportWizard';
 import BulkActionsToolbar from '../components/BulkActionsToolbar';
 import SavedViewsManager from '../components/SavedViewsManager';
 import type { SavedView } from '../components/SavedViewsManager';
@@ -12,15 +13,27 @@ import AdvancedSearch from '../components/AdvancedSearch';
 import type { SearchScope } from '../components/AdvancedSearch';
 import ColumnCustomizer from '../components/ColumnCustomizer';
 import type { Column } from '../components/ColumnCustomizer';
+import BulkEmailComposer from '../components/email/BulkEmailComposer';
+import ExportMenu from '../components/common/ExportMenu';
+import { exportToPdf, exportToExcel, exportToCsv } from '../utils/exportUtils';
+import { toast } from 'react-hot-toast';
+import MergeContactsModal from '../components/modals/MergeContactsModal';
+import { useConfirm } from '../hooks/useConfirm';
 
 const ContactsPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const { confirm, ConfirmComponent, close, showLoading } = useConfirm();
     const [contacts, setContacts] = useState<Contact[]>([]);
     const [loading, setLoading] = useState(true);
-    const [viewMode, setViewMode] = useState<'list' | 'detail'>('list');
+    const [viewMode, setViewMode] = useState<'list' | 'detail' | 'grid'>(
+        (localStorage.getItem('act_contact_view_mode') as any) || 'list'
+    );
     const [activeContactId, setActiveContactId] = useState<number | null>(null);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [showBulkEmail, setShowBulkEmail] = useState(false);
+    const [showMergeModal, setShowMergeModal] = useState(false);
 
     // Selection State
     const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -47,16 +60,17 @@ const ContactsPage = () => {
 
     useEffect(() => {
         fetchContacts();
-        // Load saved views from localStorage mock
         const loadedViews = JSON.parse(localStorage.getItem('act_contact_views') || '[]');
         setSavedViews(loadedViews);
     }, [location.state]);
 
+    useEffect(() => {
+        localStorage.setItem('act_contact_view_mode', viewMode);
+    }, [viewMode]);
+
     const fetchContacts = async () => {
         setLoading(true);
         try {
-            // Apply advanced search if passed from nav state
-            // Apply advanced search if passed from nav state
             if (location.state?.lookupActive && location.state?.lookupResults) {
                 setContacts(location.state.lookupResults);
                 setActiveSearchQuery("Current Lookup");
@@ -92,34 +106,112 @@ const ContactsPage = () => {
 
     // Feature Handlers
     const handleBulkDelete = async () => {
-        if (window.confirm(`Are you sure you want to delete ${selectedIds.size} contacts?`)) {
-            // API call would go here
-            alert(`Deleted ${selectedIds.size} contacts`);
-            setSelectedIds(new Set());
+        const count = selectedIds.size;
+        const confirmed = await confirm({
+            title: 'Delete Contacts',
+            message: `Are you sure you want to delete ${count} contact record(s)? This action cannot be undone.`,
+            confirmText: 'Delete Permanently',
+            type: 'delete'
+        });
+
+        if (confirmed) {
+            try {
+                showLoading();
+                const deletePromises = Array.from(selectedIds).map(id => api.delete(`/contacts/${id}`));
+                await Promise.all(deletePromises);
+
+                setSelectedIds(new Set());
+                await fetchContacts();
+                toast.success(`Successfully deleted ${count} contact(s)`);
+            } catch (error) {
+                console.error('Bulk delete failed:', error);
+                toast.error('Failed to delete some contacts. Please try again.');
+                fetchContacts();
+            } finally {
+                close();
+            }
         }
     };
 
     const handleSearch = async (query: string, scope: SearchScope) => {
         if (!scope.contacts) {
-            alert('Search scope must include Contacts');
+            toast.error('Search scope must include Contacts');
             return;
         }
 
         setLoading(true);
         setShowAdvancedSearch(false);
-        setActiveContactId(null); // Clear selection
+        setActiveContactId(null);
 
         try {
             const response = await api.get(`/contacts?search=${encodeURIComponent(query)}`);
             setContacts(response.data);
             setActiveSearchQuery(query);
-            setCurrentView(null); // Clear any saved view since we are in search mode
+            setCurrentView(null);
         } catch (error) {
             console.error('Search failed:', error);
-            alert('An error occurred while searching.');
-            fetchContacts(); // Revert on error
+            toast.error('An error occurred while searching.');
+            fetchContacts();
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleQuickCall = async (e: React.MouseEvent, contact: Contact) => {
+        e.stopPropagation();
+        if (!contact.phone) {
+            toast.error('No phone number for this contact');
+            return;
+        }
+
+        try {
+            const newActivity = {
+                subject: 'Quick Call',
+                type: 'Call',
+                date: new Date().toISOString(),
+                startTime: new Date().toISOString(),
+                endTime: new Date().toISOString(),
+                contactId: contact.id,
+                details: 'Quick call logged via one-click action.',
+                status: 'Completed',
+                priority: 'Normal'
+            };
+            await api.post('/activities', newActivity);
+            toast.success('Call logged successfully!');
+        } catch (error) {
+            console.error('Error logging quick call:', error);
+            toast.error('Failed to log call');
+        }
+    };
+
+    // Export Handlers
+    const handleExportPdf = async () => {
+        try {
+            await exportToPdf('/reports/export/contacts/pdf', 'contacts_report');
+            toast.success('Contacts exported to PDF successfully!');
+        } catch (error) {
+            toast.error('Failed to export contacts to PDF');
+            console.error('PDF export error:', error);
+        }
+    };
+
+    const handleExportExcel = async () => {
+        try {
+            await exportToExcel('/reports/export/contacts/excel', 'contacts_report');
+            toast.success('Contacts exported to Excel successfully!');
+        } catch (error) {
+            toast.error('Failed to export contacts to Excel');
+            console.error('Excel export error:', error);
+        }
+    };
+
+    const handleExportCsv = async () => {
+        try {
+            await exportToCsv('/reports/export/contacts/csv', 'contacts_export');
+            toast.success('Contacts exported to CSV successfully!');
+        } catch (error) {
+            toast.error('Failed to export contacts to CSV');
+            console.error('CSV export error:', error);
         }
     };
 
@@ -183,6 +275,13 @@ const ContactsPage = () => {
                             <LayoutList size={16} />
                         </button>
                         <button
+                            onClick={() => setViewMode('grid')}
+                            className={`p-1.5 rounded transition-all ${viewMode === 'grid' ? 'bg-white shadow text-indigo-600' : 'text-slate-400 hover:text-slate-600'}`}
+                            title="Grid View (Cards)"
+                        >
+                            <LayoutGrid size={16} />
+                        </button>
+                        <button
                             onClick={() => setViewMode('detail')}
                             className={`p-1.5 rounded transition-all ${viewMode === 'detail' ? 'bg-white shadow text-indigo-600' : 'text-slate-400 hover:text-slate-600'}`}
                             title="Split View"
@@ -217,6 +316,18 @@ const ContactsPage = () => {
                         <Filter size={14} />
                         COLUMNS
                     </button>
+                    <ExportMenu
+                        onExportPdf={handleExportPdf}
+                        onExportExcel={handleExportExcel}
+                        onExportCsv={handleExportCsv}
+                    />
+                    <button
+                        onClick={() => setIsImportModalOpen(true)}
+                        className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors shadow-sm"
+                    >
+                        <Upload size={14} />
+                        IMPORT
+                    </button>
                     <button
                         onClick={() => setIsCreateModalOpen(true)}
                         className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200">
@@ -245,15 +356,22 @@ const ContactsPage = () => {
                 onClearSelection={() => setSelectedIds(new Set())}
                 onBulkDelete={handleBulkDelete}
                 recordType="contacts"
-                onBulkEmail={() => alert('Bulk Email')}
+                onBulkEmail={() => setShowBulkEmail(true)}
                 onBulkAddTag={() => alert('Bulk Tag')}
+                onBulkMerge={() => {
+                    if (selectedIds.size < 2) {
+                        toast.error("Select at least 2 contacts to merge");
+                        return;
+                    }
+                    setShowMergeModal(true);
+                }}
             />
 
             {/* Main Content Area */}
             {viewMode === 'list' ? (
                 <>
-                    <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
-                        <table className="w-full text-left border-collapse act-table">
+                    <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-x-auto">
+                        <table className="w-full text-left border-collapse crm-table">
                             <thead>
                                 <tr>
                                     <th className="w-12 text-center">
@@ -303,8 +421,20 @@ const ContactsPage = () => {
                                                 if (col.id === 'name') return (
                                                     <td key={col.id} className="px-6 py-4">
                                                         <div className="flex items-center gap-3">
-                                                            <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-[10px] group-hover:bg-[#6366F115] group-hover:text-[#6366F1] transition-colors">
-                                                                {contact.firstName[0]}{contact.lastName[0]}
+                                                            <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-[10px] group-hover:bg-[#6366F115] group-hover:text-[#6366F1] transition-colors overflow-hidden">
+                                                                {contact.photoUrl ? (
+                                                                    <img
+                                                                        src={contact.photoUrl.startsWith('http') || contact.photoUrl.startsWith('data:') ? contact.photoUrl : `${api.defaults.baseURL?.replace('/api', '')}${contact.photoUrl}`}
+                                                                        alt={`${contact.firstName} ${contact.lastName}`}
+                                                                        className="w-full h-full object-cover"
+                                                                        onError={(e) => {
+                                                                            (e.target as HTMLImageElement).style.display = 'none';
+                                                                            (e.target as HTMLImageElement).parentElement!.innerText = `${contact.firstName?.[0] || ''}${contact.lastName?.[0] || ''}`;
+                                                                        }}
+                                                                    />
+                                                                ) : (
+                                                                    <>{contact.firstName?.[0]}{contact.lastName?.[0]}</>
+                                                                )}
                                                             </div>
                                                             <div>
                                                                 <div className="font-bold text-slate-900 group-hover:text-[#6366F1] transition-colors leading-tight">
@@ -391,6 +521,89 @@ const ContactsPage = () => {
                         </div>
                     </div>
                 </>
+            ) : viewMode === 'grid' ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 overflow-y-auto custom-scrollbar p-1">
+                    {contacts.map(contact => (
+                        <div
+                            key={contact.id}
+                            onClick={() => navigate(`/contacts/${contact.id}`)}
+                            className={`bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-indigo-200 transition-all cursor-pointer group flex flex-col relative ${selectedIds.has(contact.id) ? 'ring-2 ring-indigo-500 bg-indigo-50/10' : ''}`}
+                        >
+                            <div className="absolute top-4 right-4 z-10" onClick={e => e.stopPropagation()}>
+                                <input
+                                    type="checkbox"
+                                    className="rounded border-slate-300 text-[#6366F1] focus:ring-[#6366F1]"
+                                    checked={selectedIds.has(contact.id)}
+                                    onChange={() => handleSelectRow(contact.id)}
+                                />
+                            </div>
+
+                            <div className="flex items-center gap-4 mb-4">
+                                <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold text-lg group-hover:bg-indigo-50 group-hover:text-indigo-600 transition-colors overflow-hidden">
+                                    {contact.photoUrl ? (
+                                        <img
+                                            src={contact.photoUrl.startsWith('http') ? contact.photoUrl : `${api.defaults.baseURL?.replace('/api', '')}${contact.photoUrl}`}
+                                            alt={`${contact.firstName} ${contact.lastName}`}
+                                            className="w-full h-full object-cover"
+                                            onError={(e) => {
+                                                (e.target as HTMLImageElement).style.display = 'none';
+                                                (e.target as HTMLImageElement).parentElement!.innerText = `${contact.firstName?.[0] || ''}${contact.lastName?.[0] || ''}`;
+                                            }}
+                                        />
+                                    ) : (
+                                        <>{contact.firstName?.[0]}{contact.lastName?.[0]}</>
+                                    )}
+                                </div>
+                                <div className="min-w-0">
+                                    <h3 className="font-bold text-slate-900 truncate text-base group-hover:text-indigo-600 transition-colors">
+                                        {contact.firstName} {contact.lastName}
+                                    </h3>
+                                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wide truncate">
+                                        {contact.jobTitle || 'No Title'}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="space-y-2 mb-4 flex-1">
+                                <div className="flex items-center gap-2 text-xs text-slate-600">
+                                    <Building2 size={12} className="text-slate-400 shrink-0" />
+                                    <span className="truncate font-medium">{typeof contact.company === 'string' ? contact.company : contact.company?.name || 'No Company'}</span>
+                                </div>
+                                <div className="flex items-center gap-2 text-xs text-slate-600">
+                                    <Mail size={12} className="text-slate-400 shrink-0" />
+                                    <span className="truncate">{contact.email}</span>
+                                </div>
+                                {contact.phone && (
+                                    <div className="flex items-center gap-2 text-xs text-slate-600">
+                                        <div className="w-3 flex justify-center"><span className="text-slate-400 text-[10px]">📞</span></div>
+                                        <span className="truncate">{contact.phone}</span>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="pt-4 border-t border-slate-100 flex justify-between items-center">
+                                <div className="flex items-center gap-2">
+                                    <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest border ${contact.status === 'Active' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-slate-50 text-slate-400 border-slate-100'
+                                        }`}>
+                                        {contact.status}
+                                    </span>
+                                    {contact.phone && (
+                                        <button
+                                            onClick={(e) => handleQuickCall(e, contact)}
+                                            className="w-6 h-6 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
+                                            title={`Quick Call: ${contact.phone}`}
+                                        >
+                                            <Phone size={10} strokeWidth={3} />
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="text-[10px] font-bold text-slate-400 uppercase">
+                                    Added {new Date(contact.createdAt!).toLocaleDateString()}
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
             ) : (
                 <div className="flex gap-6 h-[calc(100vh-180px)] overflow-hidden">
                     {/* Left Pane: Compact List */}
@@ -440,10 +653,49 @@ const ContactsPage = () => {
                 onClose={() => setIsCreateModalOpen(false)}
                 onSuccess={() => {
                     fetchContacts();
-                    // Optional: Show success toast
                 }}
                 initialType="Contact"
             />
+
+            {/* Bulk Email Composer */}
+            <BulkEmailComposer
+                isOpen={showBulkEmail}
+                onClose={() => setShowBulkEmail(false)}
+                selectedContacts={contacts
+                    .filter(c => selectedIds.has(c.id))
+                    .map(c => ({
+                        id: c.id,
+                        firstName: c.firstName,
+                        lastName: c.lastName,
+                        email: c.email,
+                        companyName: typeof c.company === 'string' ? c.company : c.company?.name
+                    }))}
+                onSent={() => {
+                    setSelectedIds(new Set());
+                    setShowBulkEmail(false);
+                }}
+            />
+
+            <MergeContactsModal
+                isOpen={showMergeModal}
+                onClose={() => setShowMergeModal(false)}
+                contacts={contacts.filter(c => selectedIds.has(c.id))}
+                onSuccess={() => {
+                    setSelectedIds(new Set());
+                    fetchContacts();
+                }}
+            />
+
+            <ImportWizard
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                entityType="Contact"
+                onImportComplete={() => {
+                    fetchContacts();
+                }}
+            />
+
+            {ConfirmComponent}
         </div>
     );
 };
